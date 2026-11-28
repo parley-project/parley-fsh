@@ -44,6 +44,7 @@ import us.bringardner.parley.files.FileSource;
 import us.bringardner.parley.files.FileSourceFactory;
 import us.bringardner.parley.files.IRandomAccessStream;
 import us.bringardner.parley.files.DelegatingFileSource;
+import us.bringardner.parley.files.sftp.ElevatableFileSourceFactory;
 import us.bringardner.parley.files.tree.VirtualFileSourceFactory;
 import us.bringardner.parley.term.line.LineEditor;
 import us.bringardner.swing.gradient.GradientLook;
@@ -4344,6 +4345,13 @@ delimiter
 	}
 
 	public FileSource getCurrentDirectory() throws IOException {
+		FileSource dir = shellDirectory();
+		// (for a sudo command the same folder, reached the way its files are: ls with no name lists it)
+		return isElevated() ? elevatedTree().createFileSource(dir.getAbsolutePath().replace('\\', '/')) : dir;
+	}
+
+	/** the shell's (or the pipe stage's) directory, as the person's */
+	private FileSource shellDirectory() throws IOException {
 		StageState s = stage.get();
 		return s != null ? s.cwd : tree.getCurrentDirectory();
 	}
@@ -4373,6 +4381,9 @@ delimiter
 
 
 	public FileSource createFileSource(String path) throws IOException {
+		if( isElevated()) {
+			return createElevatedFileSource(path);
+		}
 		if(path.equals(".")) {
 			return getCurrentDirectory();
 		}
@@ -4393,6 +4404,133 @@ delimiter
 	}
 
 
+
+	// ---- sudo: the files a command reaches through connections that allow it (SftpFileSourceFactory elevate) ----
+
+	/** set (for this thread and the threads it starts) while a sudo command runs */
+	private final InheritableThreadLocal<Boolean> elevation = new InheritableThreadLocal<>();
+	private VirtualFileSourceFactory elevatedTree;
+	private Map<String, FileSource> elevatedTreeFor;
+
+	/** a sudo command is running in this thread (or the one that started it) */
+	public boolean isElevated() {
+		return Boolean.TRUE.equals(elevation.get());
+	}
+
+	/** what a command run by sudo is: the code, with this thread (and what it starts) reaching files as the connections allow */
+	public interface Elevated {
+		int run() throws IOException;
+	}
+
+	/** Runs body with the files of connections that allow it reached through their elevated connection. */
+	public int runElevated(Elevated body) throws IOException {
+		Boolean before = elevation.get();
+		elevation.set(Boolean.TRUE);
+		try {
+			return body.run();
+		} finally {
+			if( before == null ) {
+				elevation.remove();
+			} else {
+				elevation.set(before);
+			}
+		}
+	}
+
+	/** the connections that allow sudo: where each is connected, and the factory */
+	private Map<String, ElevatableFileSourceFactory> elevatableConnections() throws IOException {
+		Map<String, ElevatableFileSourceFactory> ret = new java.util.TreeMap<>();
+		for(Map.Entry<String, FileSource> e : tree.connections().entrySet()) {
+			FileSourceFactory f = e.getValue().getFileSourceFactory();
+			if( f instanceof ElevatableFileSourceFactory && ((ElevatableFileSourceFactory) f).isElevationAllowed()) {
+				ret.put(e.getKey(), (ElevatableFileSourceFactory) f);
+			}
+		}
+		return ret;
+	}
+
+	/**
+	 * Whether sudo, run on these words, is fsh's: some connection allows it and the current
+	 * directory or one of the words is in it. Otherwise it is the system's sudo, as always.
+	 */
+	public boolean sudoReaches(List<String> words) throws IOException {
+		Map<String, ElevatableFileSourceFactory> at = elevatableConnections();
+		if( at.isEmpty()) {
+			return false;
+		}
+		String cwd = shellDirectory().getAbsolutePath().replace('\\', '/');
+		for(String a : at.keySet()) {
+			if( cwd.equals(a) || cwd.startsWith(a+"/")) {
+				return true;
+			}
+			java.util.regex.Pattern p = java.util.regex.Pattern.compile("(^|[\\s'\"=:<>|;(])"+java.util.regex.Pattern.quote(a)+"(/|$|[\\s'\";)|])");
+			for(String w : words) {
+				if( p.matcher(w).find()) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The tree sudo's commands use: the shell's own, with each connection that allows sudo replaced
+	 * by the same folder on its elevated connection. Paths are the shell's (/prod/etc/hosts), so
+	 * what commands print and resolve again stays right. Made again when the connections change.
+	 */
+	private synchronized VirtualFileSourceFactory elevatedTree() throws IOException {
+		Map<String, FileSource> now = tree.connections();
+		if( elevatedTree != null && sameConnections(now, elevatedTreeFor)) {
+			return elevatedTree;
+		}
+		VirtualFileSourceFactory ret = new VirtualFileSourceFactory();
+		List<String> paths = new ArrayList<>(now.keySet());
+		paths.sort((a, b) -> a.length() != b.length() ? a.length()-b.length() : a.compareTo(b));
+		for(String at : paths) {
+			FileSource top = now.get(at);
+			FileSourceFactory f = top.getFileSourceFactory();
+			FileSource use = top;
+			if( f instanceof ElevatableFileSourceFactory && ((ElevatableFileSourceFactory) f).isElevationAllowed()) {
+				try {
+					use = ((ElevatableFileSourceFactory) f).elevated().createFileSource(top.getAbsolutePath());
+				} catch (IOException e) {
+					throw new IOException("sudo: "+at+": "+e.getMessage(), e);
+				}
+			}
+			ret.connectAt(at, use);
+		}
+		elevatedTree = ret;
+		elevatedTreeFor = now;
+		return ret;
+	}
+
+	private static boolean sameConnections(Map<String, FileSource> a, Map<String, FileSource> b) {
+		if( b == null || a.size() != b.size()) {
+			return false;
+		}
+		for(Map.Entry<String, FileSource> e : a.entrySet()) {
+			if( b.get(e.getKey()) != e.getValue()) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** createFileSource for a sudo command: relative names are looked up from the current directory's path in the elevated tree */
+	private FileSource createElevatedFileSource(String path) throws IOException {
+		VirtualFileSourceFactory t = elevatedTree();
+		String cwd = shellDirectory().getAbsolutePath().replace('\\', '/');
+		String abs = path;
+		if( path.equals(".")) {
+			abs = cwd;
+		} else if( path.equals("..")) {
+			String parent = VirtualFileSourceFactory.parentPath(cwd);
+			abs = parent == null ? cwd : parent;
+		} else if( !path.isEmpty() && !path.startsWith("/") && !path.startsWith("~") && !(path.length() > 1 && path.charAt(1) == ':')) {
+			abs = cwd.endsWith("/") ? cwd+path : cwd+"/"+path;
+		}
+		return t.createFileSource(abs);
+	}
 
 	/** change the directory and PWD (cd, pushd and popd set OLDPWD; starting in a directory does not) */
 	public void setCurrentDirectory(FileSource dir) throws IOException {

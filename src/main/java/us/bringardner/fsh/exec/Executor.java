@@ -2599,6 +2599,36 @@ public final class Executor {
 	private static final java.util.Set<String> OWN_BUILTINS = java.util.Set.of("break", "continue", "eval", "declare",
 			"typeset", "local", "readonly", "export", "exec");
 
+	/**
+	 * sudo cmd args: for a command of fsh's own (a builtin) or sh -c 'line' that reaches a connection which allows sudo (the
+	 * SFTP setting elevate), the command's files there are reached with the rights of that connection's elevated
+	 * connection. As in bash the redirects of the line (sudo cmd < f1 > f2) are opened before sudo runs, as the
+	 * person, so they are not elevated: sudo sh -c 'cmd < f1 > f2' elevates them.
+	 *
+	 * @return the status, or null when this is the system's sudo (an external program, or no connection involved)
+	 */
+	private Integer sudo(List<Object> args, ShellContext sc, Expander ex) throws IOException {
+		List<String> words = strings(args);
+		String w = words.get(0);
+		if( w.startsWith("-") || !sc.console.sudoReaches(words)) {
+			return null;
+		}
+		if( (w.equals("sh") || w.equals("bash") || w.equals("fsh")) && words.size() == 3 && words.get(1).equals("-c")) {
+			String code = words.get(2);
+			sc.substitutionLevel++;
+			try {
+				return sc.console.runElevated(() -> run(sc, code+"\n", "sudo", Math.max(1, sc.currentLine())));
+			} finally {
+				sc.substitutionLevel--;
+			}
+		}
+		if( OWN_BUILTINS.contains(w) || sc.console.builtin(w) != null ) {
+			List<Object> rest = new ArrayList<>(args.subList(1, args.size()));
+			return sc.console.runElevated(() -> dispatch(w, rest, sc, ex, false));
+		}
+		return null;
+	}
+
 	private int dispatch(String name, List<Object> args, ShellContext sc, Expander ex) throws IOException {
 		return dispatch(name, args, sc, ex, true);
 	}
@@ -2631,6 +2661,12 @@ public final class Executor {
 						sc.viaCommand--;
 					}
 				}
+			}
+		}
+		if( name.equals("sudo") && !args.isEmpty() && functions) {
+			Integer status = sudo(args, sc, ex);
+			if( status != null ) {
+				return status;
 			}
 		}
 		// (aliases are expanded when the command is read: see Parser.aliases)
