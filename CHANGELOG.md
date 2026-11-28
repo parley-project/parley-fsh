@@ -2,6 +2,14 @@
 
 ## 2.0.0 (unreleased)
 
+### Added (2026-11-28: sudo on connected file systems)
+
+- **`sudo cmd`** and **`sudo sh -c 'line'`** reach the files of a connection that allows it with root's
+  rights (D27). sftp connections allow it with the setting `elevate` (`true`, or the command to run on
+  the server): fsh starts a second SFTP channel over the same SSH login with `sudo -n sftp-server`. The
+  redirects of the line stay yours, as in bash. It needs the parley SSH library; JSch and MINA say they
+  can't. Where no connection is involved `sudo` is the system's, as before.
+
 ### Changed (2026-11-27: logging through System.Logger only)
 
 - **Native image**: parley-core no longer has `LogLevel` (Parley logs only through the JDK's

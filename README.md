@@ -121,6 +121,11 @@ again. The todo file records what each fix involved.
   `sleep`, `expr`, `clear`, `connect`, `cred` and `disconnect` are builtins (so they work on connected file
   systems), with their own help texts, collected in [COMMANDS.md](COMMANDS.md). Programs of the
   same names are still reachable by path or with `enable -n`.
+- **`sudo` on connected file systems.** `sudo cmd` (and `sudo sh -c 'line'`) reaches the files of an
+  sftp connection that allows it (`elevate=true`) as root, through a second SFTP channel started with
+  `sudo -n sftp-server` on the server; see [sudo on connected file systems](#sudo-on-connected-file-systems). Like bash, the redirects of
+  the line are not elevated (`sudo sh -c 'cmd < a > b'` is how to elevate them). For local files and
+  programs it is the system's `sudo`.
 - **`fshutils`,** fsh's own `shopt` option: it makes fsh's versions of `cat`, `grep`, `wget` and
   the other [utilities](#what-fsh-is) the builtins even where the system has those programs. Bash
   has no such option; it is off unless you turn it on.
@@ -450,6 +455,35 @@ What a plugin can provide:
 A plugin jar lists its providers in `META-INF/services/` and has `Parley-Plugin-Api: 1` in its
 manifest. The native image (GraalVM) cannot load jars: it has only what was built into it
 (`build-native.sh --builtin`).
+
+## sudo on connected file systems
+
+`sudo` runs one of fsh's own commands (`cat`, `cp`, `ls`, ...) with the rights of another user on a
+connected file system that allows it. It is fsh's own `sudo` only when a connection that allows it is the
+current directory or is named by a word of the line; otherwise it is the system's `sudo`, as always. For
+local files and programs it is always the system's.
+
+```
+sudo COMMAND [ARGUMENT ...]
+sudo sh -c 'LINE'          (or bash -c, fsh -c: LINE runs as an fsh command line, every command elevated)
+```
+
+An sftp connection allows it with its setting `elevate`. `elevate=true` runs `sudo -n` on the server's
+`sftp-server` (the server must let your user `sudo` without a password); any other value is the command
+to run, which must speak SFTP on its standard input and output. It needs the parley SSH library
+(`implementation=parley`); the JSch and MINA libraries say they can't. The elevated connection uses the same
+SSH login, is started the first time a `sudo` command needs it, and ends with the connection. Several
+connections in one command are each elevated through their own.
+
+As in bash, the redirects of the line itself are opened as you, not as the other user:
+
+```
+connect sftp host=example.com user=deploy implementation=parley elevate=true /prod
+sudo cat /prod/etc/shadow                                 # elevated
+sudo cat < /prod/etc/shadow                               # fails: the < is yours
+sudo sh -c 'cat < /prod/etc/shadow > /prod/root/copy'     # the redirects are inside: elevated
+cat /prod/etc/shadow | sudo tee /prod/root/copy           # tee is elevated, the cat is not
+```
 
 ## Passwords in startup scripts
 
