@@ -1,0 +1,92 @@
+package us.bringardner.fsh.test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+
+import org.junit.jupiter.api.Test;
+
+import us.bringardner.fsh.Console;
+import us.bringardner.parley.files.FileSource;
+import us.bringardner.parley.files.sftp.SftpFileSourceFactory;
+
+/**
+ * sudo in fsh against a real OpenSSH server (not started here: the test is skipped unless it is told
+ * where): -Dparley.sudo.test.port=2222 -Dparley.sudo.test.user=tester -Dparley.sudo.test.key=/path/to/key.
+ * The user there has passwordless sudo; /srv/rootonly (a folder only root can enter) holds secret.txt
+ * with the text "top secret".
+ */
+public class TestSudoRealServer {
+
+	private static final String PORT = System.getProperty("parley.sudo.test.port");
+	private static final String USER = System.getProperty("parley.sudo.test.user", "tester");
+	private static final String KEY = System.getProperty("parley.sudo.test.key");
+
+	private static final class Result {
+		String out;
+		String err;
+		int status;
+	}
+
+	private static Result run(Console c, String code) {
+		Result r = new Result();
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		ByteArrayOutputStream err = new ByteArrayOutputStream();
+		c.setStdOut(new PrintStream(out));
+		c.setStdErr(new PrintStream(err));
+		c.setStdIn(new ByteArrayInputStream(new byte[0]));
+		r.status = c.executeScript("shopt -s fshutils; "+code);
+		r.out = out.toString();
+		r.err = err.toString();
+		return r;
+	}
+
+	/** the person is refused, sudo cat reads it, and a redirect on the line stays the person's as in bash */
+	@Test
+	public void sudoOnARealServer() throws Exception {
+		assumeTrue(PORT != null && KEY != null, "no real server given (parley.sudo.test.port and .key)");
+		SftpFileSourceFactory f = new SftpFileSourceFactory();
+		f.setHost("127.0.0.1");
+		f.setPort(Integer.parseInt(PORT));
+		f.setUser(USER);
+		f.setPrivateKeyFileName(KEY);
+		f.setStrictHostKeyChecking("no");
+		f.setImplementation("parley");
+		f.setElevate("true");
+		try {
+			assertTrue(f.connect());
+			Console c = new Console();
+			FileSource top = f.listRoots()[0];
+			assertTrue(c.connectAt(top, "/prod"));
+
+			Result r = run(c, "cat /prod/srv/rootonly/secret.txt");
+			assertFalse(r.status == 0, "the person is refused: "+r.out);
+			assertFalse(r.out.contains("top secret"), r.out);
+
+			r = run(c, "sudo cat /prod/srv/rootonly/secret.txt");
+			assertEquals("", r.err);
+			assertEquals(0, r.status);
+			assertEquals("top secret", r.out.trim());
+
+			// the redirect of the line is opened by fsh as the person, as bash does
+			r = run(c, "sudo cat < /prod/srv/rootonly/secret.txt");
+			assertFalse(r.status == 0, "a redirect is not elevated: "+r.out);
+
+			// sudo sh -c elevates it; what it writes is root's
+			r = run(c, "sudo sh -c 'cat < /prod/srv/rootonly/secret.txt > /prod/srv/rootonly/copy.txt'");
+			assertEquals("", r.err);
+			assertEquals(0, r.status);
+			r = run(c, "sudo cat /prod/srv/rootonly/copy.txt");
+			assertEquals("top secret", r.out.trim());
+			r = run(c, "sudo rm /prod/srv/rootonly/copy.txt");
+			assertEquals(0, r.status, r.err);
+		} finally {
+			f.disConnect();
+		}
+	}
+}
