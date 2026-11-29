@@ -182,6 +182,13 @@ public class TestSudoRealServer {
 				assertEquals("notmine\nunreadable", r.out.trim().replace("\r", ""));
 				r = run(c, "find "+d+" -user root");
 				assertEquals(d+"/a", r.out.trim());
+				// names are the server's: root is found in its passwd file, nobodyhere is not
+				r = run(c, "sudo chown root:root "+d+"/b; ls -l "+d+"/b");
+				assertEquals("", r.err);
+				assertTrue(r.out.contains(" root  root"), r.out);
+				r = run(c, "sudo chown nobodyhere "+d+"/b");
+				assertFalse(r.status == 0, r.out);
+				assertTrue(r.err.contains("invalid user: 'nobodyhere'"), r.err);
 				r = run(c, "sudo chgrp 0 "+d+"/b; echo rc=$?");
 				assertTrue(r.out.contains("rc=0") || r.err.contains("chgrp:"), r.out+r.err);
 			} finally {

@@ -70,10 +70,11 @@ public class TestConnectedFiles {
 	}
 
 	@Test
-	public void chownWithAnUnknownNameSaysSo() {
-		String[] r = run("echo x > /mem/a; chown nobodyhere /mem/a");
-		assertEquals("1", r[2]);
-		assertTrue(r[1].contains("chown: changing ownership of '/mem/a': invalid user: 'nobodyhere'"), r[1]);
+	public void chownGivesTheFileSourceTheName() {
+		// (what a name means is the file system's to say: a server's passwd file, the operating system for a local file)
+		String[] r = run("echo x > /mem/a; chown ann:staff /mem/a; echo rc=$?; find /mem -user ann -group staff");
+		assertEquals("", r[1]);
+		assertTrue(r[0].contains("rc=0") && r[0].contains("/mem/a"), r[0]);
 	}
 
 	@Test

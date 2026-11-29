@@ -1,22 +1,14 @@
 package us.bringardner.fsh.commands;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.nio.file.attribute.GroupPrincipal;
-import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.UserPrincipal;
-import java.nio.file.attribute.UserPrincipalLookupService;
 
 import us.bringardner.fsh.ShellCommand;
 import us.bringardner.fsh.ShellContext;
 import us.bringardner.parley.files.FileSource;
 import us.bringardner.parley.files.FileSourceGroup;
 import us.bringardner.parley.files.FileSourceUser;
-import us.bringardner.parley.files.tree.LocalFiles;
 
 /**
  * chown and chgrp, modeled on the GNU ones, for local files and for files of a connected file system (sftp, ...),
@@ -107,7 +99,7 @@ public class Chown extends ShellCommand {
 		String cmd = getName();
 		int ret = 0;
 		try {
-			boolean changed = LocalFiles.isLocal(f) ? applyLocal(f, owner, grp) : applyConnected(f, owner, grp);
+			boolean changed = applyNames(f, owner, grp);
 			if( a.has('v') || (a.has('c') && changed)) {
 				ctx.stdout.println((changed ? "changed" : "ownership of '"+label+"' retained")+(changed ? " ownership of '"+label+"' to "+spec(owner, grp) : ""));
 			}
@@ -130,75 +122,32 @@ public class Chown extends ShellCommand {
 		return (owner == null ? "" : owner)+(grp == null ? "" : ":"+grp);
 	}
 
-	private boolean applyLocal(FileSource f, String owner, String grp) throws IOException {
-		Path path = LocalFiles.of(f).toPath();
-		PosixFileAttributeView v = Files.getFileAttributeView(path, PosixFileAttributeView.class);
-		if( v == null ) {
-			throw new IOException("not supported on this file system");
-		}
-		UserPrincipalLookupService lookup = path.getFileSystem().getUserPrincipalLookupService();
+	/**
+	 * The file source is given the name (a number counts as the name too) and the file system settles who that is: a
+	 * local file through the operating system, a server through its own users and groups.
+	 */
+	private boolean applyNames(FileSource f, String owner, String grp) throws IOException {
 		boolean changed = false;
 		if( owner != null ) {
-			UserPrincipal u = lookup.lookupPrincipalByName(owner);
-			if( !u.equals(v.readAttributes().owner())) {
-				v.setOwner(u);
-				changed = true;
-			}
-		}
-		if( grp != null ) {
-			GroupPrincipal g = lookup.lookupPrincipalByGroupName(grp);
-			if( !g.equals(v.readAttributes().group())) {
-				v.setGroup(g);
-				changed = true;
-			}
-		}
-		return changed;
-	}
-
-	private boolean applyConnected(FileSource f, String owner, String grp) throws IOException {
-		boolean changed = false;
-		if( owner != null ) {
-			int uid = id(f, "/etc/passwd", owner, "user");
 			UserPrincipal now = f.getOwner();
-			if( now instanceof FileSourceUser && ((FileSourceUser) now).getId() == uid ) {
+			if( now != null && (owner.equals(now.getName()) || now instanceof FileSourceUser && owner.equals(""+((FileSourceUser) now).getId()))) {
 				// (already)
-			} else if( !f.setOwner(new FileSourceUser(uid, owner))) {
+			} else if( !f.setOwner(new FileSourceUser(owner.matches("[0-9]+") ? Integer.parseInt(owner) : -1, owner)) ) {
 				throw new java.nio.file.AccessDeniedException(f.getAbsolutePath());
 			} else {
 				changed = true;
 			}
 		}
 		if( grp != null ) {
-			int gid = id(f, "/etc/group", grp, "group");
 			GroupPrincipal now = f.getGroup();
-			if( now instanceof FileSourceGroup && ((FileSourceGroup) now).getId() == gid ) {
+			if( now != null && (grp.equals(now.getName()) || now instanceof FileSourceGroup && grp.equals(""+((FileSourceGroup) now).getId()))) {
 				// (already)
-			} else if( !f.setGroup(new FileSourceGroup(gid, grp))) {
+			} else if( !f.setGroup(new FileSourceGroup(grp.matches("[0-9]+") ? Integer.parseInt(grp) : -1, grp)) ) {
 				throw new java.nio.file.AccessDeniedException(f.getAbsolutePath());
 			} else {
 				changed = true;
 			}
 		}
 		return changed;
-	}
-
-	/** the number for a user or group name of a file system: the name itself if it is a number, else its passwd or group line */
-	static int id(FileSource on, String file, String name, String what) throws IOException {
-		if( name.matches("[0-9]+")) {
-			return Integer.parseInt(name);
-		}
-		FileSource list = on.getFileSourceFactory().createFileSource(file);
-		if( list.exists()) {
-			try (BufferedReader in = new BufferedReader(new InputStreamReader(list.getInputStream(), StandardCharsets.UTF_8))) {
-				String line;
-				while( (line = in.readLine()) != null ) {
-					String[] cols = line.split(":", -1);
-					if( cols.length > 2 && cols[0].equals(name) && cols[2].matches("[0-9]+")) {
-						return Integer.parseInt(cols[2]);
-					}
-				}
-			}
-		}
-		throw new IOException("invalid "+what+": '"+name+"'");
 	}
 }

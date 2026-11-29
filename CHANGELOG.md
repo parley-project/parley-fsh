@@ -10,6 +10,9 @@
 - New: `chown` and `chgrp` (`-R`, `-v`, `-c`) for local and connected files; names on a connected file system are
   looked up in its `/etc/passwd` and `/etc/group`, numbers are used as given. With `sudo` they reach files the
   person can't change (`sudo chown root:root /prod/etc/app.conf`).
+- `chown` and `chgrp` give the file source the name (a number is the name too), and the file system settles who that is: a
+  local file through the operating system, as before, a server through its own passwd and group files (the sftp
+  provider now does this itself when a user or group has a name and no number). fsh no longer reads `/etc/passwd`.
 - The commands ask the file source, not the local disk, for links, permission bits, owners, times, sizes, space and
   canonical paths, so a file of a local or a connected file system is treated the same: `ls -l` (links), `rm` of a
   link, `readlink`/`realpath`, `ln -s`, `chmod`, `mkdir -m`, `cp`'s mode, `truncate`, `cd -P`, `pwd -P`, globbing
