@@ -31,8 +31,6 @@ public class Pwd extends ShellCommand{
 			}
 		}
 		if( physical ) {
-			// every link in the path resolved (the library's canonical path resolves them on Windows,
-			// where java.io.File's does not); written with '/' as every path fsh shows is
 			ctx.stdout.println(dir.getCanonicalPath());
 			return ret;
 		}
