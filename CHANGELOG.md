@@ -2,6 +2,10 @@
 
 ## 2.0.0 (unreleased)
 
+### Changed (2026-11-29: pwd -P on Windows)
+
+- `pwd -P` writes the path with `/`, as every other path fsh shows (it wrote `\` on Windows), so `pwd` and `pwd -P` agree.
+
 ### Changed (2026-11-29: which says what fsh will run)
 
 - `which` says what the shell will run, so `cmd=$(which NAME)` and then running `$cmd` runs the same thing. A program

@@ -32,17 +32,9 @@ public class Pwd extends ShellCommand{
 		}
 		if( physical ) {
 			// every link in the path resolved (the library's canonical path resolves them on Windows,
-			// where java.io.File's does not; it is written with '/', the platform's own is shown)
-			String real = dir.getCanonicalPath();
-			ctx.stdout.println(java.io.File.separatorChar == '/' ? real : real.replace('/', java.io.File.separatorChar));
+			// where java.io.File's does not); written with '/' as every path fsh shows is
+			ctx.stdout.println(dir.getCanonicalPath());
 			return ret;
-		}
-		if( physical ) {
-			FileSource link = dir.getLinkedTo();
-			while(link !=null ) {
-				dir = link;
-				link = dir.getLinkedTo();
-			}
 		}
 		String pwd = dir.getAbsolutePath();
 		
