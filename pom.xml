@@ -606,6 +606,9 @@
 							<parley.fsh.test.reportDir>${project.build.directory}</parley.fsh.test.reportDir>
 							<!-- Parley's objects log through parley-logging's ParleyLogger: only errors show in a test -->
 							<parley.log.level>ERROR</parley.log.level>
+							<!-- java.util.prefs keeps its files under user.home, which the tests point at TestFiles:
+							     keep them under target instead of writing a .java folder among the test files -->
+							<java.util.prefs.userRoot>${project.build.directory}/prefs</java.util.prefs.userRoot>
 						</systemPropertyVariables>
 					</configuration>
 				</plugin>

@@ -208,7 +208,8 @@ public class TestConnectionTree extends AbstractConsoleTest {
 						if( !name.endsWith("Stream")) {
 							// (getAbsoluteFile: the file at the shell's path, /mem/..., as the path is)
 							if( !name.endsWith("Path") && !name.equals("getAbsoluteFile")
-										&& !name.equals("followLinks")) {   // followLinks: the file a link leads to, at the shell's path
+										&& !name.equals("followLinks")
+										&& !name.equals("getUserDefinedFileAttributeView")) {   // followLinks: the file a link leads to, at the shell's path; the attribute view is a new object each time
 								method.setAccessible(true);
 								Object r1 = method.invoke(child1);
 								Object r2 = method.invoke(child2);
