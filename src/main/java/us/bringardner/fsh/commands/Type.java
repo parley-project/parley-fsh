@@ -5,10 +5,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-import us.bringardner.parley.files.FileSource;
 import us.bringardner.fsh.ShellCommand;
 import us.bringardner.fsh.ShellContext;
 import us.bringardner.fsh.ShellFunction;
+import us.bringardner.fsh.exec.Programs;
 
 public class Type extends ShellCommand{
 	static String name = "type";
@@ -132,11 +132,10 @@ public class Type extends ShellCommand{
 				}
 			}
 		}
-		if( !n.contains("/")) {
-			Object [] known = searchPath && !all ? null : ctx.console.hashTable.get(n);
-			if( known != null && !all ) {
-				// as bash: it is looked up (and counted) through the table
-				((int []) known[1])[0]++;
+		if( !n.contains("/") && !searchPath && !all ) {
+			// as bash: it is looked up (and counted) through the table
+			Object [] known = Programs.remembered(n, ctx, true);
+			if( known != null ) {
 				ret.add(new String[] {"file", n+" is hashed ("+known[0]+")", ""+known[0]});
 				return ret;
 			}
@@ -147,38 +146,11 @@ public class Type extends ShellCommand{
 		return ret;
 	}
 
-	/** name as a program: its path as bash says it (PATH's directory, as written, then /name), or every one (all) */
+	/** name as a program: its path as bash says it (PATH's directory, as written, then /name), or every one (all); as the executor looks */
 	private static List<String> files(ShellContext ctx, String n, boolean all) throws IOException {
 		List<String> ret = new ArrayList<>();
-		if( n.contains("/")) {
-			FileSource f = us.bringardner.fsh.exec.Programs.which(n, ctx);
-			if( f != null ) {
-				ret.add(n);
-			}
-			return ret;
-		}
-		Object p = ctx.getVariable("PATH");
-		// (none that can run: the first file of that name, as bash finds it)
-		String notExecutable = null;
-		for(String dir : (p == null ? "" : p.toString()).split(":", -1)) {
-			String d = dir.isEmpty() ? "." : dir;
-			FileSource f = ctx.getFileSource(d+"/"+n);
-			if( f.exists() && f.isFile()) {
-				String path = d.endsWith("/") ? d+n : d+"/"+n;
-				if( !f.canExecute()) {
-					if( notExecutable == null ) {
-						notExecutable = path;
-					}
-					continue;
-				}
-				ret.add(path);
-				if( !all ) {
-					break;
-				}
-			}
-		}
-		if( ret.isEmpty() && notExecutable != null ) {
-			ret.add(notExecutable);
+		for(Programs.Program p : Programs.resolve(n, ctx, all)) {
+			ret.add(p.shown);
 		}
 		return ret;
 	}

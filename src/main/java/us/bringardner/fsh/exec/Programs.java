@@ -57,13 +57,8 @@ public final class Programs {
 		FileSource exec = hashed(name, sc);
 		// (found on PATH: an error names where, as bash's)
 		boolean onPath = exec != null && !name.contains("/");
-		if( exec == null && !name.contains("/") && !sc.console.restricted ) {
-			// fsh runs a program in the current directory without ./ (bash does not), but a
-			// restricted shell runs only what PATH finds
-			FileSource here = sc.getFileSource(name);
-			if( here.exists() && here.isFile()) {
-				exec = here;
-			}
+		if( exec == null ) {
+			exec = inCurrentDirectory(name, sc);
 		}
 		if( exec != null ) {
 			if( !exec.exists()) {
@@ -875,40 +870,38 @@ public final class Programs {
 	}
 
 	/**
-	 * @return the program name runs (a path, or found in PATH), or null
+	 * A program a name can run: the file, and its path as which and type say it (PATH's directory as written,
+	 * then /name; the name itself when it has a slash).
 	 */
-	/**
-	 * which, through the shell's table of the programs it has found (hash): a remembered one that
-	 * is still there is used (and counted); one found on PATH is remembered.
-	 */
-	public static FileSource hashed(String name, ShellContext ctx) throws IOException {
-		if( name.contains("/")) {
-			return which(name, ctx);
+	public static final class Program {
+		public final FileSource file;
+		public final String shown;
+		/** false for a file of the name that exists and may not be run (status 126) */
+		public final boolean canRun;
+
+		Program(FileSource file, String shown, boolean canRun) {
+			this.file = file;
+			this.shown = shown;
+			this.canRun = canRun;
 		}
-		Object [] known = ctx.console.hashTable.get(name);
-		// (a pipe stage or job is a subshell: what it finds and uses is its own, as in bash)
-		boolean own = !ctx.isIsolated();
-		if( known != null ) {
-			FileSource f = ctx.getFileSource(""+known[0]);
-			// (as bash: the remembered path is used, unless shopt checkhash finds it gone)
-			if( f.exists() || !us.bringardner.fsh.Glob.option(ctx, "checkhash")) {
-				if( own ) {
-					((int []) known[1])[0]++;
-				}
-				return f;
-			}
-		}
-		FileSource ret = which(name, ctx);
-		if( ret != null && own && ret.canExecute()) {
-			ctx.console.hashTable.put(name, new Object[] {ret.getAbsolutePath(), new int[] {1}});
-		}
-		return ret;
 	}
 
-	public static FileSource which(String execName, ShellContext ctx) throws IOException {
-		if( execName.contains("/")) {
-			FileSource file = ctx.getFileSource(execName);
-			return file.exists() ? file : null;
+	/**
+	 * The programs name can run, in the order they are found: the one place that looks for a program, which
+	 * the executor, which, type and command all use, so that what they say is what runs.
+	 * A name with a slash is that file (if there is one). Otherwise the directories of PATH, in order (an empty
+	 * one is the current directory), each tried with the extensions of PATHEXT: the first that can run, or every
+	 * one when all. When none can run, the first file of that name, which then says Permission denied.
+	 * Not the table of programs found before (see remembered) and not the current directory (see resolve).
+	 */
+	public static List<Program> programs(String name, ShellContext ctx, boolean all) throws IOException {
+		List<Program> ret = new ArrayList<>();
+		if( name.contains("/")) {
+			FileSource file = ctx.getFileSource(name);
+			if( file.exists()) {
+				ret.add(new Program(file, name, file.canExecute()));
+			}
+			return ret;
 		}
 		FileSourceFactory factory = ctx.getFileSource(".").getFileSourceFactory();
 		String [] exts = new String[0];
@@ -917,25 +910,101 @@ public final class Programs {
 			exts = tmpExt.toString().split(""+factory.getPathSeparatorChar());
 		}
 		Object pathVar = ctx.getVariable("PATH");
-		// (as bash: the first one that can run; else the first file of that name, which then says
-		// Permission denied)
-		FileSource notExecutable = null;
+		// (as bash: the first one that can run; else the first file of that name)
+		Program notExecutable = null;
 		// (no PATH, or an empty part of it: the current directory, as bash's)
-		for(String path : (pathVar == null ? "" : ""+pathVar).split(""+factory.getPathSeparatorChar(), -1)) {
-			if( path.isEmpty()) {
-				path = ".";
-			}
-			FileSource file = findExecutable(execName,path,exts,ctx);
-			if( file !=null && file.isFile()) {
+		for(String dir : (pathVar == null ? "" : ""+pathVar).split(""+factory.getPathSeparatorChar(), -1)) {
+			String d = dir.isEmpty() ? "." : dir;
+			FileSource file = findExecutable(name, d, exts, ctx);
+			if( file != null && file.isFile()) {
+				String shown = (d.endsWith("/") ? d : d+"/")+file.getName();
 				if( file.canExecute()) {
-					return file;
-				}
-				if( notExecutable == null ) {
-					notExecutable = file;
+					ret.add(new Program(file, shown, true));
+					if( !all ) {
+						return ret;
+					}
+				} else if( notExecutable == null ) {
+					notExecutable = new Program(file, shown, false);
 				}
 			}
 		}
-		return notExecutable;
+		if( ret.isEmpty() && notExecutable != null ) {
+			ret.add(notExecutable);
+		}
+		return ret;
+	}
+
+	/**
+	 * A file of the name in the current directory: fsh runs it without ./ (bash does not), but a restricted shell
+	 * runs only what PATH finds. Null when there is none, or the name has a slash.
+	 */
+	static FileSource inCurrentDirectory(String name, ShellContext ctx) throws IOException {
+		if( name.contains("/") || ctx.console.restricted ) {
+			return null;
+		}
+		FileSource here = ctx.getFileSource(name);
+		return here.exists() && here.isFile() ? here : null;
+	}
+
+	/**
+	 * What fsh runs for name as a program, as the executor looks (without the table of programs found before, see
+	 * remembered): programs, then the file of the name in the current directory when there is none.
+	 */
+	public static List<Program> resolve(String name, ShellContext ctx, boolean all) throws IOException {
+		List<Program> ret = programs(name, ctx, all);
+		if( ret.isEmpty()) {
+			FileSource here = inCurrentDirectory(name, ctx);
+			if( here != null ) {
+				ret.add(new Program(here, "./"+name, here.canExecute()));
+			}
+		}
+		return ret;
+	}
+
+	/**
+	 * The shell's table of the programs it has found (hash) for name: {path, int[] {hits}}, or null when it has none
+	 * (or, with shopt checkhash, the remembered file is gone). count: this is a use of it, so it is counted.
+	 */
+	public static Object [] remembered(String name, ShellContext ctx, boolean count) throws IOException {
+		Object [] known = ctx.console.hashTable.get(name);
+		if( known == null ) {
+			return null;
+		}
+		// (as bash: the remembered path is used, unless shopt checkhash finds it gone)
+		if( !ctx.getFileSource(""+known[0]).exists() && us.bringardner.fsh.Glob.option(ctx, "checkhash")) {
+			return null;
+		}
+		if( count ) {
+			((int []) known[1])[0]++;
+		}
+		return known;
+	}
+
+	/**
+	 * @return the program name runs (a path, or found in PATH), or null: through the shell's table of the programs
+	 * it has found (hash): a remembered one that is still there is used (and counted); one found on PATH is remembered.
+	 */
+	public static FileSource hashed(String name, ShellContext ctx) throws IOException {
+		if( name.contains("/")) {
+			return which(name, ctx);
+		}
+		// (a pipe stage or job is a subshell: what it finds and uses is its own, as in bash)
+		boolean own = !ctx.isIsolated();
+		Object [] known = remembered(name, ctx, own);
+		if( known != null ) {
+			return ctx.getFileSource(""+known[0]);
+		}
+		FileSource ret = which(name, ctx);
+		if( ret != null && own && ret.canExecute()) {
+			ctx.console.hashTable.put(name, new Object[] {ret.getAbsolutePath(), new int[] {1}});
+		}
+		return ret;
+	}
+
+	/** the first program name runs (see programs), or null */
+	public static FileSource which(String execName, ShellContext ctx) throws IOException {
+		List<Program> found = programs(execName, ctx, false);
+		return found.isEmpty() ? null : found.get(0).file;
 	}
 
 	private static FileSource findExecutable(String execName,String path, String[] exts,ShellContext ctx) throws IOException {

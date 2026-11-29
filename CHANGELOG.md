@@ -2,6 +2,17 @@
 
 ## 2.0.0 (unreleased)
 
+### Changed (2026-11-29: which says what fsh will run)
+
+- `which` looks a name up as the shell does, through the same code the executor uses (`Programs`, with `type`'s order:
+  alias, keyword, function, builtin, then the program), so what it says is what runs. A program prints its path; an
+  alias, keyword, function or builtin has none and prints what `type` says of it (`cd is a shell builtin`). It follows
+  the table of programs found before (`hash`, `hash -p`), skips a file on the PATH that can't run, as the executor does,
+  uses the PATH's separator and PATHEXT, reads the shell's file systems, and finds a file of the current directory
+  that fsh runs without `./`. `-a` prints every way.
+- `type` and `command -v` use that same code for programs, so they too find the file of the current directory that fsh
+  runs (they said "not found" for it) and honour `shopt checkhash` as the executor does.
+
 ### Changed (2026-11-29: the commands that handled only local files handle connected ones)
 
 - `mkdir -m`, `stat` (the real permissions and owner), `cp` (a new file gets the source's mode), `ln -s` and

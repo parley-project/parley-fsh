@@ -1,17 +1,22 @@
 package us.bringardner.fsh.commands;
 
-import java.io.File;
 import java.io.IOException;
+import java.util.List;
 
 import us.bringardner.fsh.ShellCommand;
 import us.bringardner.fsh.ShellContext;
 
-/** which, modeled on the GNU which: finds a program on the PATH. */
+/**
+ * which: says what fsh will run for each name. The names are looked up as the executor looks them up (type's
+ * order: alias, keyword, function, builtin, then the program: the table of programs found before, PATH, the
+ * current directory), through the same code (Type.describe and Programs), so what it says is what runs.
+ */
 public class Which extends ShellCommand{
 	static String name = "which";
 	static String help = "which [-a] COMMAND...\n"
-			+ "\tPrint the full path of each COMMAND, the file that would run: the first in the directories of\n"
-			+ "\tthe PATH (on Windows with the extensions of PATHEXT). Exit status 1 if one isn't found.\n"
+			+ "\tSay what would run for each COMMAND, as the shell looks for it: a program prints its full path;\n"
+			+ "\tan alias, keyword, function or builtin (which has no path) prints what type says of it.\n"
+			+ "\tExit status 1 if one isn't found.\n"
 			+ "\t-a, --all   print every match, not only the first";
 
 	public Which() {
@@ -24,76 +29,20 @@ public class Which extends ShellCommand{
 		if( a.error != null ) {
 			return a.fail(ctx, name);
 		}
-		Object pathVar = ctx.getEnvironmentVariables().get("PATH");
-		if( pathVar == null ) {
-			pathVar = ctx.getEnvironmentVariables().get("Path");
-		}
-		String path = pathVar == null ? System.getenv("PATH") : pathVar.toString();
-		if( path == null ) {
-			path = "";
-		}
-		boolean windows = File.separatorChar == '\\';
-		String [] exts = new String[] {""};
-		if( windows ) {
-			String pe = System.getenv("PATHEXT");
-			String [] list = (pe == null ? ".COM;.EXE;.BAT;.CMD" : pe).split(";");
-			exts = new String[list.length+1];
-			exts[0] = "";
-			System.arraycopy(list, 0, exts, 1, list.length);
-		}
 		int ret = 0;
 		StringBuilder out = new StringBuilder();
 		for (String cmd : a.operands) {
-			boolean found = false;
-			if( cmd.contains("/") || cmd.contains("\\")) {
-				// (a name with a slash is a file of the shell's, on a connection too)
-				boolean runs;
-				try {
-					us.bringardner.parley.files.FileSource f = ctx.getFileSource(cmd);
-					runs = f.isFile() && (windows || f.canExecute());
-				} catch (java.io.IOException e) {
-					runs = false;
-				}
-				if( runs ) {
-					out.append(cmd).append('\n');
-					found = true;
-				}
-			} else {
-				search:
-				for (String dir : path.split(File.pathSeparator)) {
-					if( dir.isEmpty()) {
-						continue;
-					}
-					for (String ext : exts) {
-						File f = new File(dir, cmd+ext);
-						// (on Windows a name that already has an extension needs none added; "" is tried first)
-						if( f.isFile() && (windows ? !ext.isEmpty() || hasExt(cmd, exts) : f.canExecute())) {
-							out.append(f.getPath().replace('\\', '/')).append('\n');
-							found = true;
-							if( !a.has('a')) {
-								break search;
-							}
-							break;
-						}
-					}
-				}
-			}
-			if( !found ) {
+			List<String[]> ways = Type.describe(ctx, cmd, a.has('a'), false, false);
+			if( ways.isEmpty()) {
 				ret = 1;
+			}
+			for (String [] way : ways) {
+				// (a program: its path; the rest has none, and says what it is)
+				out.append(way[0].equals("file") ? way[2] : way[1]).append('\n');
 			}
 		}
 		ctx.stdout.print(out);
 		ctx.stdout.flush();
 		return ret;
-	}
-
-	private static boolean hasExt(String cmd, String [] exts) {
-		String upper = cmd.toUpperCase();
-		for (String e : exts) {
-			if( !e.isEmpty() && upper.endsWith(e.toUpperCase())) {
-				return true;
-			}
-		}
-		return false;
 	}
 }
