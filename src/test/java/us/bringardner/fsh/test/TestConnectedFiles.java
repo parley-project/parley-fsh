@@ -1,6 +1,7 @@
 package us.bringardner.fsh.test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
@@ -94,5 +95,23 @@ public class TestConnectedFiles {
 		String[] r = run("echo x > /mem/a; test -N /mem/a; echo rc=$?; test -N /mem/missing; echo rc=$?");
 		assertEquals("", r[1]);
 		assertTrue(r[0].contains("rc=1") && !r[0].contains("rc=0"), r[0]);
+	}
+
+	@Test
+	public void bindReadsAnInputrcOnAConnectedFileSystem() {
+		// (this console has no line editor, so bind only warns; what matters is that the file was found)
+		String[] r = run("echo '\"\\C-xq\": clear-screen' > /mem/inputrc; bind -f /mem/inputrc; echo rc=$?");
+		assertTrue(r[0].contains("rc=0"), r[0]+r[1]);
+		assertFalse(r[1].contains("cannot read"), r[1]);
+		r = run("bind -f /mem/none; echo rc=$?");
+		assertTrue(r[1].contains("bind: /mem/none: cannot read"), r[1]);
+		assertTrue(r[0].contains("rc=1"), r[0]);
+	}
+
+	@Test
+	public void whichFindsAFileOnAConnectedFileSystem() {
+		String[] r = run("echo x > /mem/prog; which /mem/prog; echo rc=$?; which /mem/none; echo rc=$?");
+		assertEquals("", r[1]);
+		assertEquals("/mem/prog\nrc=0\nrc=1", r[0].trim().replace("\r", ""));
 	}
 }

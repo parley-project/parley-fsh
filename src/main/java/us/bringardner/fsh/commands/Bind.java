@@ -109,11 +109,7 @@ public class Bind extends ShellCommand{
 			// (fsh's line editor has the one keymap, emacs)
 			return 0;
 		case 'f': {
-			java.io.File file = new java.io.File(arg);
-			if( !file.isAbsolute()) {
-				file = new java.io.File(ctx.console.getCurrentDirectory().getAbsolutePath(), arg);
-			}
-			if( !readFile(file)) {
+			if( !readFile(ctx, arg)) {
 				ctx.error("bind: "+arg+": cannot read: No such file or directory");
 				return 1;
 			}
@@ -168,10 +164,17 @@ public class Bind extends ShellCommand{
 	 * as bash) are true, mode=vi and other applications are not; $include reads another file.
 	 * @return false if it cannot be read
 	 */
-	public static boolean readFile(java.io.File file) {
+	public static boolean readFile(ShellContext ctx, String fileName) {
 		List<String> lines;
 		try {
-			lines = java.nio.file.Files.readAllLines(file.toPath());
+			// (a name the shell resolves as it does for cat: relative to its directory, on a connection too)
+			us.bringardner.parley.files.FileSource file = ctx.getFileSource(fileName);
+			if( !file.isFile()) {
+				return false;
+			}
+			try (java.io.InputStream in = file.getInputStream()) {
+				lines = java.util.Arrays.asList(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\\R", -1));
+			}
 		} catch (IOException | RuntimeException e) {
 			return false;
 		}
@@ -199,9 +202,10 @@ public class Bind extends ShellCommand{
 				if( !skip ) {
 					String name = l.substring(8).strip();
 					if( name.startsWith("~/")) {
-						name = System.getProperty("user.home")+name.substring(1);
+						Object home = ctx.getVariable("HOME");
+						name = (home == null ? System.getProperty("user.home") : home.toString())+name.substring(1);
 					}
-					readFile(new java.io.File(name));
+					readFile(ctx, name);
 				}
 			} else if( !skip ) {
 				bindLine(l);

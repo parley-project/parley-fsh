@@ -46,8 +46,15 @@ public class Which extends ShellCommand{
 		for (String cmd : a.operands) {
 			boolean found = false;
 			if( cmd.contains("/") || cmd.contains("\\")) {
-				File f = new File(cmd);
-				if( f.isFile() && (windows || f.canExecute())) {
+				// (a name with a slash is a file of the shell's, on a connection too)
+				boolean runs;
+				try {
+					us.bringardner.parley.files.FileSource f = ctx.getFileSource(cmd);
+					runs = f.isFile() && (windows || f.canExecute());
+				} catch (java.io.IOException e) {
+					runs = false;
+				}
+				if( runs ) {
 					out.append(cmd).append('\n');
 					found = true;
 				}

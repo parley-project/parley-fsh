@@ -2674,12 +2674,15 @@ delimiter
 		if( kb instanceof NativeKeyboard ) {
 			// the line editor's keys, as readline's: $INPUTRC, else ~/.inputrc, else /etc/inputrc
 			Object inputrc = shellOrEnvironment("INPUTRC");
-			java.io.File file = inputrc != null && !inputrc.toString().isEmpty() ? new java.io.File(inputrc.toString())
-					: new java.io.File(expandHome("~/.inputrc"));
-			if( !file.exists() && inputrc == null ) {
-				file = new java.io.File("/etc/inputrc");
+			ShellContext rc = new ShellContext(this);
+			String file = inputrc != null && !inputrc.toString().isEmpty() ? inputrc.toString() : expandHome("~/.inputrc");
+			try {
+				if( !rc.getFileSource(file).exists() && inputrc == null ) {
+					file = "/etc/inputrc";
+				}
+			} catch (IOException e) {
 			}
-			Bind.readFile(file);
+			Bind.readFile(rc, file);
 			applyEditingMode();
 		}
 		started = running = true;
