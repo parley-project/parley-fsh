@@ -58,8 +58,14 @@ public class TestConnectedFiles {
 		assertEquals("exact:\n/mem/w/a\nall:\n/mem/w/b\nany:\n/mem/w/b", r[0].trim());
 	}
 
+	/** the memory file system, as Unix, lets only the superuser give a file away */
+	private static boolean superuser() {
+		return "root".equals(System.getProperty("user.name"));
+	}
+
 	@Test
 	public void chownAndChgrpWithNumbers() {
+		org.junit.jupiter.api.Assumptions.assumeTrue(superuser(), "only the superuser gives a file away");
 		String[] r = run("echo x > /mem/a; chown 1001:1002 /mem/a; echo rc=$?; find /mem -user 1001 -group 1002");
 		assertEquals("", r[1]);
 		assertTrue(r[0].contains("rc=0"), r[0]);
@@ -71,10 +77,19 @@ public class TestConnectedFiles {
 
 	@Test
 	public void chownGivesTheFileSourceTheName() {
+		org.junit.jupiter.api.Assumptions.assumeTrue(superuser(), "only the superuser gives a file away");
 		// (what a name means is the file system's to say: a server's passwd file, the operating system for a local file)
 		String[] r = run("echo x > /mem/a; chown ann:staff /mem/a; echo rc=$?; find /mem -user ann -group staff");
 		assertEquals("", r[1]);
 		assertTrue(r[0].contains("rc=0") && r[0].contains("/mem/a"), r[0]);
+	}
+
+	@Test
+	public void chownByAPersonWhoIsNotTheSuperuserIsRefused() {
+		org.junit.jupiter.api.Assumptions.assumeFalse(superuser(), "the superuser may");
+		String[] r = run("echo x > /mem/a; chown ann /mem/a");
+		assertEquals("1", r[2]);
+		assertTrue(r[1].contains("chown: changing ownership of '/mem/a': Operation not permitted"), r[1]);
 	}
 
 	@Test
@@ -111,7 +126,7 @@ public class TestConnectedFiles {
 
 	@Test
 	public void whichFindsAFileOnAConnectedFileSystem() {
-		String[] r = run("echo x > /mem/prog; which /mem/prog; echo rc=$?; which /mem/none; echo rc=$?");
+		String[] r = run("echo x > /mem/prog; chmod +x /mem/prog; which /mem/prog; echo rc=$?; which /mem/none; echo rc=$?");
 		assertEquals("", r[1]);
 		assertEquals("/mem/prog\nrc=0\nrc=1", r[0].trim().replace("\r", ""));
 	}
