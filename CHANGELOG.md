@@ -4,12 +4,12 @@
 
 ### Changed (2026-11-29: which says what fsh will run)
 
-- `which` looks a name up as the shell does, through the same code the executor uses (`Programs`, with `type`'s order:
-  alias, keyword, function, builtin, then the program), so what it says is what runs. A program prints its path; an
-  alias, keyword, function or builtin has none and prints what `type` says of it (`cd is a shell builtin`). It follows
-  the table of programs found before (`hash`, `hash -p`), skips a file on the PATH that can't run, as the executor does,
-  uses the PATH's separator and PATHEXT, reads the shell's file systems, and finds a file of the current directory
-  that fsh runs without `./`. `-a` prints every way.
+- `which` says what the shell will run, so `cmd=$(which NAME)` and then running `$cmd` runs the same thing. A program
+  is its full path (on a connected file system too); a builtin, function, alias or keyword has no path and is its
+  name. It looks the name up as the executor does, through the same code (`Programs`, with `type`'s order: alias,
+  keyword, function, builtin, then the program): it follows the table of programs found before (`hash`, `hash -p`),
+  skips a file on the PATH that can't run, uses the PATH's separator and PATHEXT, and finds a file of the current
+  directory that fsh runs without `./`. `-a` prints every match. Exit status 1 if there is none.
 - `type` and `command -v` use that same code for programs, so they too find the file of the current directory that fsh
   runs (they said "not found" for it) and honour `shopt checkhash` as the executor does.
 

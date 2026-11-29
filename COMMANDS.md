@@ -376,7 +376,7 @@ stays off.
 | `uniq` | `uniq [OPTION]... [INPUT [OUTPUT]]` | Filter the adjacent matching lines of INPUT (standard input with no INPUT or -) to OUTPUT (standard output). |
 | `unzip` | `unzip [-lonpq] [-d DIR] ZIPFILE [FILE ...]` | Extract the files of the archive ZIPFILE (the ones that match the FILEs, if any are given). |
 | `wget` | `wget [OPTION]... URL...` | Download each URL to a file named like the end of the URL (index.html for a directory). |
-| `which` | `which [-a] COMMAND...` | Say what would run for each COMMAND, as the shell looks for it: a program prints its full path; an alias, keyword, function or builtin (which has no path) prints what type says of it. |
+| `which` | `which [-a] COMMAND...` | Say what the shell will run for each COMMAND: the full path of a program, found as the shell looks for it (the first one, the hash table first), or the name itself for a builtin, function, alias or keyword, which has no path, so that cmd=$(which NAME) runs what the shell would. |
 | `whoami` | `whoami` | Print the name of the user who is running the shell. |
 | `xargs` | `xargs [OPTION]... [COMMAND [INITIAL-ARGS]...]` | Run COMMAND (echo by default) with the items read from standard input added as arguments. |
 | `xxd` | `xxd [-pru] [-c COLS] [-g BYTES] [-l LEN] [-s SEEK] [FILE]` | Make a hex dump of FILE (standard input with no FILE or -). |

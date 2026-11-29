@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 import us.bringardner.fsh.Console;
 
 /**
- * which says what fsh will run, found by the code the executor uses (Programs, and type's order), on the
+ * which says what fsh will run (a program's path, or the name of a builtin), found by the code the executor uses (Programs, and type's order), on the
  * memory file system, whose files keep permissions.
  */
 public class TestWhich {
@@ -31,17 +31,32 @@ public class TestWhich {
 	private static final String TWO_DIRS = "mkdir /mem/b1 /mem/b2; echo 'echo ran-b1' > /mem/b1/prog; echo 'echo ran-b2' > /mem/b2/prog; ";
 
 	@Test
-	public void aBuiltinHasNoPathAndIsSaidSo() {
+	public void aBuiltinHasNoPathAndIsItsName() {
 		String[] r = run("which cd; echo rc=$?");
 		assertEquals("", r[1]);
-		assertEquals("cd is a shell builtin\nrc=0\n", r[0]);
+		assertEquals("cd\nrc=0\n", r[0]);
 	}
 
 	@Test
-	public void anAliasAFunctionAndAKeywordAreSaidAsTypeSaysThem() {
-		String[] r = run("alias ll='ls -l'; f() { :; }; which ll; which f | head -1; which if");
+	public void anAliasAFunctionAndAKeywordAreTheirNames() {
+		String[] r = run("alias ll='ls -l'; f() { :; }; which ll f if");
 		assertEquals("", r[1]);
-		assertEquals("ll is aliased to `ls -l'\nf is a function\nif is a shell keyword\n", r[0]);
+		assertEquals("ll\nf\nif\n", r[0]);
+	}
+
+	@Test
+	public void whatItSaysIsWhatRunsWhenItIsUsedAsACommand() {
+		// a builtin: its name, so cmd runs the builtin (and a program: its path, on a connected file system too)
+		String[] r = run(TWO_DIRS+"chmod 644 /mem/b1/prog; chmod +x /mem/b2/prog; PATH=/mem/b1:/mem/b2; cmd=$(which cd); $cmd /mem/b1; pwd; cmd=$(which prog); $cmd");
+		assertEquals("", r[1]);
+		assertEquals("/mem/b1\nran-b2\n", r[0]);
+	}
+
+	@Test
+	public void allIncludesTheBuiltinAndThePrograms() {
+		String[] r = run(TWO_DIRS+"chmod +x /mem/b1/prog /mem/b2/prog; PATH=/mem/b1:/mem/b2; which -a cd prog");
+		assertEquals("", r[1]);
+		assertEquals("cd\n/mem/b1/prog\n/mem/b2/prog\n", r[0]);
 	}
 
 	@Test
