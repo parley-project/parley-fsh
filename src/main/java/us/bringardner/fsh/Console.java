@@ -4481,6 +4481,33 @@ delimiter
 	}
 
 	/**
+	 * Where a connection is connected, when one of the words is a path in it (/mx1/etc/hosts, or an option's
+	 * value as --file=/mx1/x) and the system has no such path itself; else null. A program of the local system
+	 * can't reach the files there.
+	 */
+	public String connectionNames(List<String> words) {
+		for(String a : tree.connections().keySet()) {
+			if( a.equals("/")) {
+				continue;
+			}
+			for(String w : words) {
+				int eq = w.startsWith("-") ? w.indexOf('=') : -1;
+				String path = eq > 0 ? w.substring(eq+1) : w;
+				if( (path.equals(a) || path.startsWith(a+"/")) && !new java.io.File(path).exists()) {
+					return a;
+				}
+			}
+		}
+		return null;
+	}
+
+	/** what is said when a program of the local system is given the files of a connection (status 126) */
+	public static String localProgramSaid(String name, String at) {
+		return name+" is a program of the local system, so it can't reach "+at
+				+(UTILITIES.contains(name) ? " (shopt -s fshutils makes it fsh's own)" : "");
+	}
+
+	/**
 	 * The tree sudo's commands use: the shell's own, with each connection that allows sudo replaced
 	 * by the same folder on its elevated connection. Paths are the shell's (/prod/etc/hosts), so
 	 * what commands print and resolve again stays right. Made again when the connections change.

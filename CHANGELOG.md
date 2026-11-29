@@ -2,6 +2,12 @@
 
 ## 2.0.0 (unreleased)
 
+### Changed (2026-11-29: a system program given a connection's file says so)
+
+- A program of the local system (`cat` where `fshutils` is off) given a path in a connection, with or
+  without `sudo`, now says `cat is a program of the local system, so it can't reach /mx1 (shopt -s fshutils
+  makes it fsh's own)` and returns 126, instead of the program's own "No such file or directory".
+
 ### Added (2026-11-28: sudo on connected file systems)
 
 - **`sudo cmd`** and **`sudo sh -c 'line'`** reach the files of a connection that allows it with root's

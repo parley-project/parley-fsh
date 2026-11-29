@@ -2629,8 +2629,7 @@ public final class Executor {
 		String at = sc.console.sudoNames(words);
 		if( at != null ) {
 			// (a program of the system can't see the connection's files, with or without sudo: say so, as D8 does)
-			error(sc, "sudo: "+w+" is a program of this system, so it can't reach the files at "+at+" (an fsh command can: "
-					+"shopt -s fshutils makes cat, grep, sed and the other utilities fsh's own)");
+			error(sc, "sudo: "+Console.localProgramSaid(w, at));
 			return 126;
 		}
 		return null;
@@ -2869,7 +2868,14 @@ public final class Executor {
 			sc.stderr.println(shown);
 			return dispatch("cd", cd, sc, ex, false);
 		}
-		return Programs.run(name, strings(args), sc);
+		List<String> words = strings(args);
+		String at = sc.console.connectionNames(words);
+		if( at != null ) {
+			// (a program of the local system can't see a connection's files: say so, not its "No such file or directory")
+			error(sc, Console.localProgramSaid(name, at));
+			return 126;
+		}
+		return Programs.run(name, words, sc);
 	}
 
 	/** this script's line now, as aliasLines keeps it */

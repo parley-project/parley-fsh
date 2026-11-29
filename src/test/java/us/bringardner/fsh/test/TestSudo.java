@@ -190,11 +190,27 @@ public class TestSudo {
 		c.setStdIn(new ByteArrayInputStream(new byte[0]));
 		int status = c.executeScript("shopt -u fshutils; enable -n cat; sudo cat /sudo7/secret.txt");
 		assertEquals(126, status, err.toString());
-		assertTrue(err.toString().contains("sudo: cat is a program of this system"), err.toString());
+		assertTrue(err.toString().contains("sudo: cat is a program of the local system"), err.toString());
 		assertTrue(err.toString().contains("/sudo7"), err.toString());
 		assertTrue(err.toString().contains("shopt -s fshutils"), err.toString());
 		assertEquals(0, f.elevatedCalls);
 		assertFalse(out.toString().contains("root only"), out.toString());
+	}
+
+	/** a program of the local system given a connection's file says so (126), with or without sudo, instead of its own "No such file" */
+	@Test
+	public void aSystemProgramOnAConnectedPathIsSaidSo() throws Exception {
+		Console c = new Console();
+		connected(c, "/sudo8");
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		ByteArrayOutputStream err = new ByteArrayOutputStream();
+		c.setStdOut(new PrintStream(out));
+		c.setStdErr(new PrintStream(err));
+		c.setStdIn(new ByteArrayInputStream(new byte[0]));
+		int status = c.executeScript("shopt -u fshutils; enable -n cat; cat /sudo8/secret.txt");
+		assertEquals(126, status, err.toString());
+		assertTrue(err.toString().contains("cat is a program of the local system, so it can't reach /sudo8 (shopt -s fshutils makes it fsh's own)"), err.toString());
+		assertEquals("", out.toString());
 	}
 
 	/** a connection that can't be elevated says so, naming it */
