@@ -90,6 +90,41 @@ public class TestSudoRealServer {
 		}
 	}
 
+	/** sudo chmod changes the permissions of a root's file on the server; the person can't */
+	@Test
+	public void sudoChmodOnARealServer() throws Exception {
+		assumeTrue(PORT != null && KEY != null, "no real server given (parley.sudo.test.port and .key)");
+		SftpFileSourceFactory f = new SftpFileSourceFactory();
+		f.setHost("127.0.0.1");
+		f.setPort(Integer.parseInt(PORT));
+		f.setUser(USER);
+		f.setPrivateKeyFileName(KEY);
+		f.setStrictHostKeyChecking("no");
+		f.setImplementation("parley");
+		f.setElevate("true");
+		try {
+			assertTrue(f.connect());
+			Console c = new Console();
+			assertTrue(c.connectAt(f.listRoots()[0], "/prod"));
+			Result r = run(c, "sudo sh -c 'cat < /prod/srv/rootonly/secret.txt > /prod/srv/rootonly/mode.txt'");
+			assertEquals(0, r.status, r.err);
+			try {
+				r = run(c, "sudo chmod 640 /prod/srv/rootonly/mode.txt; sudo ls -l /prod/srv/rootonly/mode.txt");
+				assertEquals("", r.err);
+				assertTrue(r.out.contains("-rw-r-----"), r.out);
+				r = run(c, "sudo chmod o+r,g-r /prod/srv/rootonly/mode.txt; sudo ls -l /prod/srv/rootonly/mode.txt");
+				assertEquals("", r.err);
+				assertTrue(r.out.contains("-rw----r--"), r.out);
+				r = run(c, "chmod 600 /prod/srv/rootonly/mode.txt");
+				assertFalse(r.status == 0, "the person can't: "+r.out);
+			} finally {
+				run(c, "sudo rm /prod/srv/rootonly/mode.txt");
+			}
+		} finally {
+			f.disConnect();
+		}
+	}
+
 	// a server whose sudo wants a password: -Dparley.sudo.pwtest.port, .user, .key and .password (see parley-files-sftp-parley-ssh's SftpSudoRealServerTest)
 	private static final String PW_PORT = System.getProperty("parley.sudo.pwtest.port");
 	private static final String PW_USER = System.getProperty("parley.sudo.pwtest.user", "pwtester");

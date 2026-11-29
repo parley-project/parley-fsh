@@ -213,6 +213,29 @@ public class TestSudo {
 		assertEquals("", out.toString());
 	}
 
+	/** chmod changes the nine permission bits of a file on a connection, and sudo chmod does it on the elevated side */
+	@Test
+	public void chmodOnAConnectedFile() throws Exception {
+		Console c = new Console();
+		Elevatable f = connected(c, "/sudo9");
+		put(f, "/a.txt", "x");
+		put(f.twin, "/b.txt", "y");
+		Result r = run(c, "chmod 640 /sudo9/a.txt; ls -l /sudo9/a.txt");
+		assertEquals("", r.err);
+		assertTrue(r.out.contains("-rw-r-----"), r.out);
+		r = run(c, "chmod o+r,g+w /sudo9/a.txt; ls -l /sudo9/a.txt");
+		assertEquals("", r.err);
+		assertTrue(r.out.contains("-rw-rw-r--"), r.out);
+		r = run(c, "chmod -v 4755 /sudo9/a.txt");
+		assertTrue(r.err.contains("setuid, setgid and sticky"), r.err);
+		assertEquals(1, r.status);
+		// (the elevated side's file: sudo chmod reaches it through the elevated connection)
+		r = run(c, "sudo chmod 600 /sudo9/b.txt; sudo ls -l /sudo9/b.txt");
+		assertEquals("", r.err);
+		assertTrue(r.out.contains("-rw-------"), r.out);
+		assertTrue(f.elevatedCalls > 0);
+	}
+
 	/** a connection that can't be elevated says so, naming it */
 	@Test
 	public void aFailureNamesTheConnection() throws Exception {

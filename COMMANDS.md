@@ -326,7 +326,7 @@ stays off.
 | `base64` | `base64 [-di] [-w COLS] [FILE]` | Encode FILE (standard input with no FILE or -) as base64, or with -d decode it. |
 | `basename` | `basename NAME [SUFFIX]` | Print NAME without its leading directories and, if given, without SUFFIX. |
 | `cat` | `cat [-AbeEnstTuv] [FILE ...]` | Concatenate FILEs to standard output. |
-| `chmod` | `chmod [-Rv] MODE FILE...` | Change the permissions of each FILE (local files only). |
+| `chmod` | `chmod [-Rv] MODE FILE...` | Change the permissions of each FILE (the nine permission bits on a connected file system). |
 | `cmp` | `cmp [-ls] [-n LIMIT] FILE1 FILE2` | Compare two files byte by byte (- is standard input) and say where the first difference is. |
 | `comm` | `comm [-123i] FILE1 FILE2` | Compare the sorted files FILE1 and FILE2 line by line. |
 | `curl` | `curl [OPTIONS] URL...` | Transfer the URL (http, https or file) to standard output. |

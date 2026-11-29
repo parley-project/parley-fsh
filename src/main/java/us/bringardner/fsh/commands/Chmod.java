@@ -13,14 +13,15 @@ import us.bringardner.parley.files.FileSource;
 import us.bringardner.parley.files.tree.LocalFiles;
 
 /**
- * chmod, modeled on the GNU chmod, for local files. Where the file system has no Unix permissions
+ * chmod, modeled on the GNU chmod, for local files and for files of a connected file system (the nine permission
+ * bits; sudo chmod ... changes them with the rights of an elevated connection). Where the file system has no Unix permissions
  * (Windows) the write bit of the owner sets whether the file is read only, and the execute bit
  * whether it can be executed.
  */
 public class Chmod extends ShellCommand{
 	static String name = "chmod";
 	static String help = "chmod [-Rv] MODE FILE...\n"
-			+ "\tChange the permissions of each FILE (local files only).\n"
+			+ "\tChange the permissions of each FILE (the nine permission bits on a connected file system).\n"
 			+ "\tMODE is octal (755) or symbolic: [ugoa]*([-+=]([rwxXst]*|[ugo]))+ as in u+x,go-w or a=r.\n"
 			+ "\t-R, --recursive   change the files under the directories too\n"
 			+ "\t-v, --verbose     say what is done to every file\n"
@@ -58,10 +59,62 @@ public class Chmod extends ShellCommand{
 	}
 
 	private int apply(ShellContext ctx, Args a, FileSource f, String label, String mode) throws IOException {
-		if( !LocalFiles.isLocal(f)) {
-			ctx.stderr.println("chmod: changing permissions of '"+label+"': not a local file");
+		int ret = LocalFiles.isLocal(f) ? applyLocal(ctx, a, f, label, mode) : applyConnected(ctx, a, f, label, mode);
+		if( a.has('R') && f.isDirectory()) {
+			FileSource [] kids = f.listFiles();
+			if( kids != null ) {
+				for (FileSource k : kids) {
+					ret = Math.max(ret, apply(ctx, a, k, label+"/"+k.getName(), mode));
+				}
+			}
+		}
+		return ret;
+	}
+
+	/**
+	 * A file of a connected file system (sftp, ...): the nine permission bits, one by one through the file source
+	 * (setuid, setgid and sticky can't be set there). Under sudo the file source is the elevated one.
+	 */
+	private int applyConnected(ShellContext ctx, Args a, FileSource f, String label, String mode) throws IOException {
+		int current = (f.canOwnerRead() ? 0400 : 0) | (f.canOwnerWrite() ? 0200 : 0) | (f.canOwnerExecute() ? 0100 : 0)
+				| (f.canGroupRead() ? 040 : 0) | (f.canGroupWrite() ? 020 : 0) | (f.canGroupExecute() ? 010 : 0)
+				| (f.canOtherRead() ? 04 : 0) | (f.canOtherWrite() ? 02 : 0) | (f.canOtherExecute() ? 01 : 0);
+		int bits;
+		if( mode.matches("[0-7]{1,4}")) {
+			bits = Integer.parseInt(mode, 8) & 07777;
+		} else {
+			bits = Umask.parse(ctx, mode, current);
+			if( bits < 0 ) {
+				ctx.stderr.println("chmod: invalid mode: '"+mode+"'");
+				return 1;
+			}
+		}
+		if( (bits & 07000) != 0 ) {
+			ctx.stderr.println("chmod: changing permissions of '"+label+"': setuid, setgid and sticky bits can't be set on a connected file system");
 			return 1;
 		}
+		boolean ok = true;
+		int differ = bits ^ current;
+		if( (differ & 0400) != 0 ) ok &= f.setOwnerReadable((bits & 0400) != 0);
+		if( (differ & 0200) != 0 ) ok &= f.setOwnerWritable((bits & 0200) != 0);
+		if( (differ & 0100) != 0 ) ok &= f.setOwnerExecutable((bits & 0100) != 0);
+		if( (differ & 040) != 0 ) ok &= f.setGroupReadable((bits & 040) != 0);
+		if( (differ & 020) != 0 ) ok &= f.setGroupWritable((bits & 020) != 0);
+		if( (differ & 010) != 0 ) ok &= f.setGroupExecutable((bits & 010) != 0);
+		if( (differ & 04) != 0 ) ok &= f.setOtherReadable((bits & 04) != 0);
+		if( (differ & 02) != 0 ) ok &= f.setOtherWritable((bits & 02) != 0);
+		if( (differ & 01) != 0 ) ok &= f.setOtherExecutable((bits & 01) != 0);
+		if( !ok ) {
+			ctx.stderr.println("chmod: changing permissions of '"+label+"': Operation not permitted");
+			return 1;
+		}
+		if( a.has('v') || (a.has('c') && bits != current)) {
+			ctx.stdout.println("mode of '"+label+"' "+(bits == current ? "retained as " : "changed from "+String.format("%04o", current)+" to ")+String.format("%04o", bits));
+		}
+		return 0;
+	}
+
+	private int applyLocal(ShellContext ctx, Args a, FileSource f, String label, String mode) throws IOException {
 		int ret = 0;
 		File file = LocalFiles.of(f);
 		Path path = file.toPath();
@@ -90,14 +143,6 @@ public class Chmod extends ShellCommand{
 		} catch (IOException e) {
 			ctx.stderr.println("chmod: changing permissions of '"+label+"': "+e.getMessage());
 			ret = 1;
-		}
-		if( a.has('R') && f.isDirectory()) {
-			FileSource [] kids = f.listFiles();
-			if( kids != null ) {
-				for (FileSource k : kids) {
-					ret = Math.max(ret, apply(ctx, a, k, label+"/"+k.getName(), mode));
-				}
-			}
 		}
 		return ret;
 	}

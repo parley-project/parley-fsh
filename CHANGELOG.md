@@ -2,6 +2,12 @@
 
 ## 2.0.0 (unreleased)
 
+### Changed (2026-11-29: chmod on connected files)
+
+- `chmod` changes the nine permission bits of files on a connected file system (sftp, ...), not only local
+  files, so `sudo chmod o-r /prod/var/log/app.log` works with an elevated connection. setuid, setgid and
+  sticky bits can't be set there and say so.
+
 ### Added (2026-11-29: sudo where the server wants a password)
 
 - `sudo` on a connection whose server's `sudo` asks for a password: fsh asks (hidden, up to three times),
