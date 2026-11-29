@@ -193,7 +193,22 @@ public class Read extends ShellCommand{
 		int ret = 0;
 		String line = "";
 		if( timeoutSeconds == 0 ) {
-			// read -t 0: whether there is input, without reading it
+			// read -t 0: whether there is input, without reading it. As bash says it, the end of the input is
+			// input too (a read returns at once), so an empty file or /dev/null is 0 as well
+			if( ctx.stdin instanceof us.bringardner.fsh.SharedInput ) {
+				us.bringardner.fsh.SharedInput shared = (us.bringardner.fsh.SharedInput) ctx.stdin;
+				// (a pipe or device is asked by a read-ahead in the background, which needs a moment to answer)
+				long settled = System.currentTimeMillis()+20;
+				while( !shared.readyOrEnded() && System.currentTimeMillis() < settled ) {
+					try {
+						Thread.sleep(1);
+					} catch (InterruptedException e) {
+						Thread.currentThread().interrupt();
+						return 1;
+					}
+				}
+				return shared.readyOrEnded() ? 0 : 1;
+			}
 			return ctx.stdin.available() > 0 || !mayBlock(ctx.stdin) ? 0 : 1;
 		}
 		try {

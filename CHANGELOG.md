@@ -2,6 +2,12 @@
 
 ## 2.0.0 (unreleased)
 
+### Changed (2026-11-29: read -t 0)
+
+- `read -t 0` says there is input when the input is at its end, as bash does: an empty file and `/dev/null` are
+  status 0 (they were 1), as a file with text, a here-string and a pipe that has data already were. A pipe or device
+  is given a moment (up to 20 ms) to answer, as its answer comes from a read-ahead in the background.
+
 ### Changed (2026-11-29: stat asks only the file source)
 
 - `stat` takes everything from the file source (size, times, permissions, owner), for a local file as for a connected
