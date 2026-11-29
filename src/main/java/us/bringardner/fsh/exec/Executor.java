@@ -2617,14 +2617,15 @@ public final class Executor {
 			String code = words.get(2);
 			sc.substitutionLevel++;
 			try {
-				return sc.console.runElevated(() -> run(sc, code+"\n", "sudo", Math.max(1, sc.currentLine())));
+				// (the elevated connection may ask for the server's sudo password, hidden, on this shell)
+				return us.bringardner.fsh.commands.CredentialPrompts.with(sc, () -> sc.console.runElevated(() -> run(sc, code+"\n", "sudo", Math.max(1, sc.currentLine()))));
 			} finally {
 				sc.substitutionLevel--;
 			}
 		}
 		if( OWN_BUILTINS.contains(w) || sc.console.builtin(w) != null ) {
 			List<Object> rest = new ArrayList<>(args.subList(1, args.size()));
-			return sc.console.runElevated(() -> dispatch(w, rest, sc, ex, false));
+			return us.bringardner.fsh.commands.CredentialPrompts.with(sc, () -> sc.console.runElevated(() -> dispatch(w, rest, sc, ex, false)));
 		}
 		String at = sc.console.sudoNames(words);
 		if( at != null ) {

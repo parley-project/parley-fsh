@@ -2,6 +2,12 @@
 
 ## 2.0.0 (unreleased)
 
+### Added (2026-11-29: sudo where the server wants a password)
+
+- `sudo` on a connection whose server's `sudo` asks for a password: fsh asks (hidden, up to three times),
+  or uses the connection's new setting `elevatePassword` (a password or a reference such as `@keychain:...`).
+  The password goes to `sudo -S` on the server and stays in memory while the connection lasts (D28).
+
 ### Changed (2026-11-29: a system program given a connection's file says so)
 
 - A program of the local system (`cat` where `fshutils` is off) given a path in a connection, with or

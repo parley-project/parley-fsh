@@ -89,4 +89,58 @@ public class TestSudoRealServer {
 			f.disConnect();
 		}
 	}
+
+	// a server whose sudo wants a password: -Dparley.sudo.pwtest.port, .user, .key and .password (see parley-files-sftp-parley-ssh's SftpSudoRealServerTest)
+	private static final String PW_PORT = System.getProperty("parley.sudo.pwtest.port");
+	private static final String PW_USER = System.getProperty("parley.sudo.pwtest.user", "pwtester");
+	private static final String PW_KEY = System.getProperty("parley.sudo.pwtest.key");
+	private static final String PW = System.getProperty("parley.sudo.pwtest.password");
+
+	private static SftpFileSourceFactory connectPw(String elevatePassword) throws Exception {
+		assumeTrue(PW_PORT != null && PW_KEY != null && PW != null, "no password-sudo server given (parley.sudo.pwtest.*)");
+		SftpFileSourceFactory f = new SftpFileSourceFactory();
+		f.setHost("127.0.0.1");
+		f.setPort(Integer.parseInt(PW_PORT));
+		f.setUser(PW_USER);
+		f.setPrivateKeyFileName(PW_KEY);
+		f.setStrictHostKeyChecking("no");
+		f.setImplementation("parley");
+		f.setElevate("true");
+		f.setElevatePassword(elevatePassword);
+		assertTrue(f.connect());
+		return f;
+	}
+
+	/** where sudo wants a password and the connection has it (elevatePassword), sudo cat works */
+	@Test
+	public void sudoWithAPasswordSetting() throws Exception {
+		SftpFileSourceFactory f = connectPw(PW);
+		try {
+			Console c = new Console();
+			assertTrue(c.connectAt(f.listRoots()[0], "/prod"));
+			Result r = run(c, "sudo cat /prod/srv/rootonly/secret.txt");
+			assertEquals("", r.err);
+			assertEquals(0, r.status);
+			assertEquals("top secret", r.out.trim());
+		} finally {
+			f.disConnect();
+		}
+	}
+
+	/** with no password and nobody to ask (a script) sudo says it could not ask, and does not wait */
+	@Test
+	public void sudoNeedingAPasswordInAScriptSaysSo() throws Exception {
+		SftpFileSourceFactory f = connectPw(null);
+		try {
+			Console c = new Console();
+			assertTrue(c.connectAt(f.listRoots()[0], "/prod"));
+			Result r = run(c, "sudo cat /prod/srv/rootonly/secret.txt");
+			assertFalse(r.status == 0, r.out);
+			assertFalse(r.out.contains("top secret"), r.out);
+			assertTrue(r.err.toLowerCase().contains("sudo"), r.err);
+			assertFalse(r.err.contains(PW), "the password is never printed");
+		} finally {
+			f.disConnect();
+		}
+	}
 }

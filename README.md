@@ -469,8 +469,11 @@ sudo sh -c 'LINE'          (or bash -c, fsh -c: LINE runs as an fsh command line
 ```
 
 An sftp connection allows it with its setting `elevate`. `elevate=true` runs `sudo -n` on the server's
-`sftp-server` (the server must let your user `sudo` without a password); any other value is the command
-to run, which must speak SFTP on its standard input and output. It needs the parley SSH library
+`sftp-server`. If the server's `sudo` wants a password, fsh asks for it the first time, on your terminal, hidden
+(a dialog where there is no terminal), up to three times; it is sent to `sudo -S` on the server and kept in memory
+only while the connection lasts. A script with no one to ask fails at once, saying so. The setting `elevatePassword`
+holds the password, or a reference such as `@keychain:...` or `@env:NAME`, so nothing is asked. Any other value of
+`elevate` is the command to run, which must speak SFTP on its standard input and output. It needs the parley SSH library
 (`implementation=parley`); the JSch and MINA libraries say they can't. The elevated connection uses the same
 SSH login, is started the first time a `sudo` command needs it, and ends with the connection. Several
 connections in one command are each elevated through their own.
