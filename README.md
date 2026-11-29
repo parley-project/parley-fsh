@@ -475,6 +475,11 @@ to run, which must speak SFTP on its standard input and output. It needs the par
 SSH login, is started the first time a `sudo` command needs it, and ends with the connection. Several
 connections in one command are each elevated through their own.
 
+`sudo` elevates fsh's own commands. Where a system has its own `cat`, `grep` and the other utilities, those are
+the system's programs, which can't see a connection's files with or without `sudo`: say `shopt -s fshutils` first
+to make fsh's own versions the commands, or `sudo` says so (status 126) instead of running the system's.
+(`ls`, `cp`, `mv`, `rm`, `mkdir`, `touch`, `find` and `wc` are always fsh's own.)
+
 As in bash, the redirects of the line itself are opened as you, not as the other user:
 
 ```

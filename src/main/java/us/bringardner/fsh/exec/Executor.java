@@ -2626,6 +2626,13 @@ public final class Executor {
 			List<Object> rest = new ArrayList<>(args.subList(1, args.size()));
 			return sc.console.runElevated(() -> dispatch(w, rest, sc, ex, false));
 		}
+		String at = sc.console.sudoNames(words);
+		if( at != null ) {
+			// (a program of the system can't see the connection's files, with or without sudo: say so, as D8 does)
+			error(sc, "sudo: "+w+" is a program of this system, so it can't reach the files at "+at+" (an fsh command can: "
+					+"shopt -s fshutils makes cat, grep, sed and the other utilities fsh's own)");
+			return 126;
+		}
 		return null;
 	}
 

@@ -177,6 +177,26 @@ public class TestSudo {
 		assertFalse(r.out.contains("root only"), r.out);
 	}
 
+	/** a program of the system (cat where fshutils is off) can't see the connection: sudo says so instead of the system's sudo failing */
+	@Test
+	public void aSystemProgramIsSaidSo() throws Exception {
+		Console c = new Console();
+		Elevatable f = connected(c, "/sudo7");
+		put(f.twin, "/secret.txt", "root only");
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		ByteArrayOutputStream err = new ByteArrayOutputStream();
+		c.setStdOut(new PrintStream(out));
+		c.setStdErr(new PrintStream(err));
+		c.setStdIn(new ByteArrayInputStream(new byte[0]));
+		int status = c.executeScript("shopt -u fshutils; enable -n cat; sudo cat /sudo7/secret.txt");
+		assertEquals(126, status, err.toString());
+		assertTrue(err.toString().contains("sudo: cat is a program of this system"), err.toString());
+		assertTrue(err.toString().contains("/sudo7"), err.toString());
+		assertTrue(err.toString().contains("shopt -s fshutils"), err.toString());
+		assertEquals(0, f.elevatedCalls);
+		assertFalse(out.toString().contains("root only"), out.toString());
+	}
+
 	/** a connection that can't be elevated says so, naming it */
 	@Test
 	public void aFailureNamesTheConnection() throws Exception {

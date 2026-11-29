@@ -4463,14 +4463,21 @@ delimiter
 			if( cwd.equals(a) || cwd.startsWith(a+"/")) {
 				return true;
 			}
+		}
+		return sudoNames(words) != null;
+	}
+
+	/** where the connection that allows sudo is connected, when one of the words names it (a path in it); else null */
+	public String sudoNames(List<String> words) throws IOException {
+		for(String a : elevatableConnections().keySet()) {
 			java.util.regex.Pattern p = java.util.regex.Pattern.compile("(^|[\\s'\"=:<>|;(])"+java.util.regex.Pattern.quote(a)+"(/|$|[\\s'\";)|])");
 			for(String w : words) {
 				if( p.matcher(w).find()) {
-					return true;
+					return a;
 				}
 			}
 		}
-		return false;
+		return null;
 	}
 
 	/**
