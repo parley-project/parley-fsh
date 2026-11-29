@@ -2,6 +2,11 @@
 
 ## 2.0.0 (unreleased)
 
+### Changed (2026-11-29: stat asks only the file source)
+
+- `stat` takes everything from the file source (size, times, permissions, owner), for a local file as for a connected
+  one, and no longer looks at the local disk itself.
+
 ### Changed (2026-11-29: pwd -P on Windows)
 
 - `pwd -P` writes the path with `/`, as every other path fsh shows (it wrote `\` on Windows), so `pwd` and `pwd -P` agree.

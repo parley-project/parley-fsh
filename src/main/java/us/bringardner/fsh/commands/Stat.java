@@ -1,20 +1,12 @@
 package us.bringardner.fsh.commands;
 
-import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
-import java.nio.file.Path;
-import java.nio.file.attribute.BasicFileAttributes;
-import java.nio.file.attribute.PosixFilePermission;
 import java.text.SimpleDateFormat;
 import java.util.Date;
-import java.util.Set;
 
 import us.bringardner.fsh.ShellCommand;
 import us.bringardner.fsh.ShellContext;
 import us.bringardner.parley.files.FileSource;
-import us.bringardner.parley.files.tree.LocalFiles;
 
 /** stat, modeled on the GNU stat: the size, type, permissions and times of files. */
 public class Stat extends ShellCommand{
@@ -91,7 +83,9 @@ public class Stat extends ShellCommand{
 			}
 			// (a link is not the directory it leads to, whatever isDirectory() says)
 			boolean dir = !isLink && f.isDirectory();
-			long size = dir ? 0 : f.length();
+			// (what the file source says of the path itself, whatever file system it is of: a link's own length and times,
+			// a directory's size as its file system reports it)
+			long size = f.length();
 			long mod = f.lastModified(), access = mod, birth = mod;
 			int perms = dir ? 0755 : 0644;
 			String owner = "?";
@@ -102,50 +96,24 @@ public class Stat extends ShellCommand{
 				tc = 'l';
 				perms = 0777;
 			}
-			if( LocalFiles.isLocal(f)) {
-				File file = LocalFiles.of(f);
-				Path path = file.toPath();
-				LinkOption [] lo = isLink ? new LinkOption[] {LinkOption.NOFOLLOW_LINKS} : new LinkOption[0];
-				try {
-					BasicFileAttributes at = Files.readAttributes(path, BasicFileAttributes.class, lo);
-					if( dir ) {
-						// what the system says a directory's size is (4096 on ext4, other on macOS), as stat shows it
-						size = at.size();
-					}
-					access = at.lastAccessTime().toMillis();
-					birth = at.creationTime().toMillis();
-				} catch (IOException e) {
-					// keep what the file source said
+			try {
+				access = f.lastAccessTime();
+				birth = f.creationTime();
+			} catch (IOException | RuntimeException e) {
+				// keep the modified time
+			}
+			try {
+				perms = Chmod.modeOf(f);
+			} catch (IOException | RuntimeException e) {
+				// keep the guess
+			}
+			try {
+				java.nio.file.attribute.UserPrincipal u = f.getOwner();
+				if( u != null && u.getName() != null && !u.getName().isEmpty()) {
+					owner = u.getName();
 				}
-				try {
-					Set<PosixFilePermission> ps = Files.getPosixFilePermissions(path, lo);
-					perms = 0;
-					for (PosixFilePermission pp : ps) {
-						perms |= 0400 >> pp.ordinal();
-					}
-				} catch (UnsupportedOperationException | IOException e) {
-					perms = (file.canWrite() ? 0644 : 0444) | (file.canExecute() ? 0111 : 0);
-				}
-				try {
-					owner = Files.getOwner(path, lo).getName();
-				} catch (IOException | UnsupportedOperationException e) {
-					// unknown
-				}
-			} else if( !isLink ) {
-				// a connected file system: what its file source says
-				try {
-					perms = Chmod.modeOf(f);
-				} catch (IOException | RuntimeException e) {
-					// keep the guess
-				}
-				try {
-					java.nio.file.attribute.UserPrincipal u = f.getOwner();
-					if( u != null && u.getName() != null && !u.getName().isEmpty()) {
-						owner = u.getName();
-					}
-				} catch (IOException | RuntimeException e) {
-					// unknown
-				}
+			} catch (IOException | RuntimeException e) {
+				// unknown
 			}
 			String format = a.value('c');
 			StringBuilder sb = new StringBuilder();
