@@ -131,6 +131,21 @@ public class Stat extends ShellCommand{
 				} catch (IOException | UnsupportedOperationException e) {
 					// unknown
 				}
+			} else if( !isLink ) {
+				// a connected file system: what its file source says
+				try {
+					perms = Chmod.modeOf(f);
+				} catch (IOException | RuntimeException e) {
+					// keep the guess
+				}
+				try {
+					java.nio.file.attribute.UserPrincipal u = f.getOwner();
+					if( u != null && u.getName() != null && !u.getName().isEmpty()) {
+						owner = u.getName();
+					}
+				} catch (IOException | RuntimeException e) {
+					// unknown
+				}
 			}
 			String format = a.value('c');
 			StringBuilder sb = new StringBuilder();

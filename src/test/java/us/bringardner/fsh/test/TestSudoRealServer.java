@@ -125,6 +125,65 @@ public class TestSudoRealServer {
 		}
 	}
 
+	/** mkdir -m, ln -s, readlink, df, cp's mode, stat, find and sudo chown/chgrp on a real server (OpenSSH's sftp-server) */
+	@Test
+	public void connectedFileCommandsOnARealServer() throws Exception {
+		assumeTrue(PORT != null && KEY != null, "no real server given (parley.sudo.test.port and .key)");
+		SftpFileSourceFactory f = new SftpFileSourceFactory();
+		f.setHost("127.0.0.1");
+		f.setPort(Integer.parseInt(PORT));
+		f.setUser(USER);
+		f.setPrivateKeyFileName(KEY);
+		f.setStrictHostKeyChecking("no");
+		f.setImplementation("parley");
+		f.setElevate("true");
+		try {
+			assertTrue(f.connect());
+			Console c = new Console();
+			assertTrue(c.connectAt(f.listRoots()[0], "/prod"));
+			String d = "/prod/home/"+USER+"/connected-cmds";
+			run(c, "rm -rf "+d);
+			try {
+				Result r = run(c, "mkdir -m 750 "+d+"; stat -c %a "+d);
+				assertEquals("", r.err);
+				assertEquals("750", r.out.trim());
+
+				r = run(c, "echo hi > "+d+"/a; chmod 700 "+d+"/a; cp "+d+"/a "+d+"/b; stat -c %a "+d+"/b");
+				assertEquals("", r.err);
+				assertEquals("700", r.out.trim());
+
+				r = run(c, "find "+d+" -type f -perm 700 | sort");
+				assertEquals("", r.err);
+				assertEquals(d+"/a\n"+d+"/b", r.out.trim());
+
+				r = run(c, "ln -s a "+d+"/lnk; readlink "+d+"/lnk");
+				assertEquals("", r.err);
+				assertEquals("a", r.out.trim());
+
+				r = run(c, "df "+d);
+				assertEquals("", r.err);
+				assertEquals(0, r.status);
+				assertTrue(r.out.contains("Filesystem") && r.out.contains(d), r.out);
+
+				// only root can give a file away: the person is refused, sudo does it
+				r = run(c, "chown 0:0 "+d+"/a");
+				assertFalse(r.status == 0, "the person can't: "+r.out);
+				assertTrue(r.err.contains("chown:"), r.err);
+				r = run(c, "sudo chown 0:0 "+d+"/a; ls -l "+d+"/a");
+				assertEquals("", r.err);
+				assertTrue(r.out.contains(" root "), r.out);
+				r = run(c, "find "+d+" -user root");
+				assertEquals(d+"/a", r.out.trim());
+				r = run(c, "sudo chgrp 0 "+d+"/b; echo rc=$?");
+				assertTrue(r.out.contains("rc=0") || r.err.contains("chgrp:"), r.out+r.err);
+			} finally {
+				run(c, "sudo rm -rf "+d);
+			}
+		} finally {
+			f.disConnect();
+		}
+	}
+
 	// a server whose sudo wants a password: -Dparley.sudo.pwtest.port, .user, .key and .password (see parley-files-sftp-parley-ssh's SftpSudoRealServerTest)
 	private static final String PW_PORT = System.getProperty("parley.sudo.pwtest.port");
 	private static final String PW_USER = System.getProperty("parley.sudo.pwtest.user", "pwtester");

@@ -177,7 +177,7 @@ mkdir [-pv] [-m MODE] DIRECTORY ...
 
 ```text
 Create directories.
--m MODE   the new directory's permissions, octal (755) or symbolic (u=rwx,go=rx); local files only
+-m MODE   the new directory's permissions, octal (755) or symbolic (u=rwx,go=rx)
 -p        also create missing parent directories; a directory that exists isn't an error
 -v        show each directory as it is created
 Without -m the shell's umask applies.
@@ -234,7 +234,9 @@ Tests:
 -path PATTERN, -wholename PATTERN   the path matches a shell pattern (* also matches /)
 -type f|d|l                         a regular file, a directory or a symbolic link
 -empty                              an empty file or directory
--mmin N, -amin N                    modified or accessed N minutes ago
+-perm MODE                          the permissions are exactly MODE (octal, or symbolic as chmod's);
+-perm -MODE                         all of MODE's bits are set; -perm /MODE any of them
+-user NAME, -group NAME             the owner or group is NAME (or the number)	-mmin N, -amin N                    modified or accessed N minutes ago
 -mtime N, -atime N                  modified or accessed N days (24-hour periods) ago
 -size N[cwbkMG]                     N bytes, 2-byte words, 512-byte blocks (the default),
 KiB, MiB or GiB, rounded up
@@ -326,7 +328,9 @@ stays off.
 | `base64` | `base64 [-di] [-w COLS] [FILE]` | Encode FILE (standard input with no FILE or -) as base64, or with -d decode it. |
 | `basename` | `basename NAME [SUFFIX]` | Print NAME without its leading directories and, if given, without SUFFIX. |
 | `cat` | `cat [-AbeEnstTuv] [FILE ...]` | Concatenate FILEs to standard output. |
+| `chgrp` | `chgrp [-Rvc] GROUP FILE...` | Change the group of each FILE; GROUP is a name or a number (see chown). |
 | `chmod` | `chmod [-Rv] MODE FILE...` | Change the permissions of each FILE (the nine permission bits on a connected file system). |
+| `chown` | `chown [-Rvc] OWNER[:GROUP] FILE...` | Change the owner (and, after a colon, the group) of each FILE. |
 | `cmp` | `cmp [-ls] [-n LIMIT] FILE1 FILE2` | Compare two files byte by byte (- is standard input) and say where the first difference is. |
 | `comm` | `comm [-123i] FILE1 FILE2` | Compare the sorted files FILE1 and FILE2 line by line. |
 | `curl` | `curl [OPTIONS] URL...` | Transfer the URL (http, https or file) to standard output. |

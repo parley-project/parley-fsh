@@ -731,6 +731,8 @@ delimiter
 		registerUtility(new Truncate());
 		registerUtility(new Which());
 		registerUtility(new Chmod());
+		registerUtility(new Chown());
+		registerUtility(new Chgrp());
 		registerUtility(new Env());
 		registerUtility(new Printenv());
 		registerUtility(new us.bringardner.fsh.commands.Date());

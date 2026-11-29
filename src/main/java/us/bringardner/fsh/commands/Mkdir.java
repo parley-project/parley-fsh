@@ -12,7 +12,7 @@ public class Mkdir extends ShellCommand{
 	// physical 
 	static String help = "mkdir [-pv] [-m MODE] DIRECTORY ...\n"
 			+ "\tCreate directories.\n"
-			+ "\t-m MODE   the new directory's permissions, octal (755) or symbolic (u=rwx,go=rx); local files only\n"
+			+ "\t-m MODE   the new directory's permissions, octal (755) or symbolic (u=rwx,go=rx)\n"
 			+ "\t-p        also create missing parent directories; a directory that exists isn't an error\n"
 			+ "\t-v        show each directory as it is created\n"
 			+ "\tWithout -m the shell's umask applies.";
@@ -101,7 +101,18 @@ public class Mkdir extends ShellCommand{
 				ret = 1;
 				continue;
 			}
-			if( bits != null && us.bringardner.parley.files.tree.LocalFiles.isLocal(dir) ) {
+			if( bits != null && !us.bringardner.parley.files.tree.LocalFiles.isLocal(dir) ) {
+				// a connected file system: the nine bits through the file source
+				try {
+					if( !Chmod.setBits(dir, bits & 0777, Chmod.modeOf(dir))) {
+						ctx.stderr.println("mkdir: "+path+": cannot set the mode: Operation not permitted");
+						ret = 1;
+					}
+				} catch (IOException e) {
+					ctx.stderr.println("mkdir: "+path+": "+e.getMessage());
+					ret = 1;
+				}
+			} else if( bits != null ) {
 				try {
 					java.nio.file.Files.setPosixFilePermissions(us.bringardner.parley.files.tree.LocalFiles.of(dir).toPath(), permissions(bits));
 				} catch (Exception e) {

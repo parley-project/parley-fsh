@@ -59,6 +59,9 @@ public class Realpath extends ShellCommand{
 					if( Files.isSymbolicLink(path)) {
 						target = Files.readSymbolicLink(path).toString().replace('\\', '/');
 					}
+				} else if( f.getLinkedTo() != null ) {
+					// a connected file system: the link's text as it keeps it
+					target = f.getLinkText();
 				}
 				if( target == null ) {
 					ret = 1;

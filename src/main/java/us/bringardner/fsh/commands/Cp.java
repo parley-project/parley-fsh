@@ -233,15 +233,22 @@ public class Cp extends ShellCommand{
 				copyStream(ctx,in,out);
 			}
 		}		
-		if( !existed && us.bringardner.parley.files.tree.LocalFiles.isLocal(from)
-				&& us.bringardner.parley.files.tree.LocalFiles.isLocal(to) ) {
-			// as cp: a new file gets the source's mode (less group and other write, as umask 022)
+		if( !existed ) {
+			// as cp: a new file gets the source's mode (less group and other write, as umask 022); where the file
+			// system can't keep one it is left as it was made
+			boolean local = us.bringardner.parley.files.tree.LocalFiles.isLocal(from) && us.bringardner.parley.files.tree.LocalFiles.isLocal(to);
 			try {
-				java.util.Set<java.nio.file.attribute.PosixFilePermission> mode = java.nio.file.Files.getPosixFilePermissions(us.bringardner.parley.files.tree.LocalFiles.of(from).toPath());
-				mode.remove(java.nio.file.attribute.PosixFilePermission.GROUP_WRITE);
-				mode.remove(java.nio.file.attribute.PosixFilePermission.OTHERS_WRITE);
-				java.nio.file.Files.setPosixFilePermissions(us.bringardner.parley.files.tree.LocalFiles.of(to).toPath(), mode);
-			} catch (UnsupportedOperationException e) {
+				if( local ) {
+					java.util.Set<java.nio.file.attribute.PosixFilePermission> mode = java.nio.file.Files.getPosixFilePermissions(us.bringardner.parley.files.tree.LocalFiles.of(from).toPath());
+					mode.remove(java.nio.file.attribute.PosixFilePermission.GROUP_WRITE);
+					mode.remove(java.nio.file.attribute.PosixFilePermission.OTHERS_WRITE);
+					java.nio.file.Files.setPosixFilePermissions(us.bringardner.parley.files.tree.LocalFiles.of(to).toPath(), mode);
+				} else {
+					int bits = Chmod.modeOf(from) & ~022;
+					Chmod.setBits(to, bits, Chmod.modeOf(to));
+				}
+			} catch (UnsupportedOperationException | IOException e) {
+				// (no modes there)
 			}
 		}
 	}

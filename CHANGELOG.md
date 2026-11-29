@@ -2,6 +2,17 @@
 
 ## 2.0.0 (unreleased)
 
+### Changed (2026-11-29: the commands that handled only local files handle connected ones)
+
+- `mkdir -m`, `stat` (the real permissions and owner), `cp` (a new file gets the source's mode), `ln -s` and
+  `readlink` (the link's own text), `df` (the server's space, with sftp's `statvfs@openssh.com`) and `find`
+  (`-perm`, `-user`, `-group`) work on files of a connected file system, as they do on local ones.
+- New: `chown` and `chgrp` (`-R`, `-v`, `-c`) for local and connected files; names on a connected file system are
+  looked up in its `/etc/passwd` and `/etc/group`, numbers are used as given. With `sudo` they reach files the
+  person can't change (`sudo chown root:root /prod/etc/app.conf`).
+- Not changed: `test -u`, `-g` and `-k` (setuid, setgid, sticky) answer only for local files, as the file API
+  doesn't carry those bits.
+
 ### Changed (2026-11-29: chmod on connected files)
 
 - `chmod` changes the nine permission bits of files on a connected file system (sftp, ...), not only local

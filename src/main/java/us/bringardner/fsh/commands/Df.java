@@ -12,7 +12,7 @@ import us.bringardner.fsh.ShellContext;
 import us.bringardner.parley.files.FileSource;
 import us.bringardner.parley.files.tree.LocalFiles;
 
-/** df, modeled on the GNU df: free space on the local file systems. */
+/** df, modeled on the GNU df: free space on the local file systems and, where the server says it (sftp: OpenSSH's statvfs), on connected ones. */
 public class Df extends ShellCommand{
 	static String name = "df";
 	static String help = "df [-hkT] [FILE ...]\n"
@@ -32,6 +32,9 @@ public class Df extends ShellCommand{
 			return a.fail(ctx, name);
 		}
 		List<Path> paths = new ArrayList<>();
+		// (files of a connected file system, with the name they were given: the server says the space)
+		List<FileSource> connected = new ArrayList<>();
+		List<String> connectedNames = new ArrayList<>();
 		int ret = 0;
 		if( a.operands.isEmpty()) {
 			for (Path root : FileSystems.getDefault().getRootDirectories()) {
@@ -44,8 +47,8 @@ public class Df extends ShellCommand{
 				ctx.stderr.println("df: "+p+": No such file or directory");
 				ret = 1;
 			} else if( !LocalFiles.isLocal(f)) {
-				ctx.stderr.println("df: "+p+": not on a local file system");
-				ret = 1;
+				connected.add(f);
+				connectedNames.add(p);
 			} else {
 				paths.add(LocalFiles.of(f).toPath());
 			}
@@ -65,6 +68,26 @@ public class Df extends ShellCommand{
 					.append(p.toString().replace('\\', '/')).append('\n');
 			} catch (IOException e) {
 				ctx.stderr.println("df: "+p+": "+e.getMessage());
+				ret = 1;
+			}
+		}
+		for (int i = 0; i < connected.size(); i++) {
+			// (the file system's own file, which answers for its space)
+			FileSource f = us.bringardner.parley.files.DelegatingFileSource.unwrap(connected.get(i));
+			try {
+				long total = f.getTotalSpace(), free = f.getUsableSpace(), used = total-f.getFreeSpace();
+				if( total == 0 ) {
+					ctx.stderr.println("df: "+connectedNames.get(i)+": the file system doesn't say how much space it has");
+					ret = 1;
+					continue;
+				}
+				String pct = (long) Math.ceil(used*100.0/(used+free))+"%";
+				String fs = String.valueOf(f.getFileSourceFactory().getTypeId());
+				out.append(String.format("%-20s", fs)).append(type ? String.format("%-8s", fs) : "")
+					.append(String.format("%12s%12s%12s %5s ", size(total, human), size(used, human), size(free, human), pct))
+					.append(connectedNames.get(i)).append('\n');
+			} catch (IOException e) {
+				ctx.stderr.println("df: "+connectedNames.get(i)+": "+e.getMessage());
 				ret = 1;
 			}
 		}

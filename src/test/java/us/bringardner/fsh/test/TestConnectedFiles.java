@@ -1,0 +1,84 @@
+package us.bringardner.fsh.test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+
+import org.junit.jupiter.api.Test;
+
+import us.bringardner.fsh.Console;
+
+/**
+ * The commands that once handled only local files, on a connected file system (the memory one, whose files
+ * keep permissions, an owner and a group): mkdir -m, cp's mode, stat, find -perm/-user/-group, chown, chgrp.
+ */
+public class TestConnectedFiles {
+
+	private static String[] run(String code) {
+		Console c = new Console();
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		ByteArrayOutputStream err = new ByteArrayOutputStream();
+		c.setStdOut(new PrintStream(out));
+		c.setStdErr(new PrintStream(err));
+		c.setStdIn(new ByteArrayInputStream(new byte[0]));
+		int status = c.executeScript("shopt -s fshutils; connect memory /mem >/dev/null; "+code);
+		return new String[] {out.toString(), err.toString(), ""+status};
+	}
+
+	@Test
+	public void mkdirModeIsAppliedOnAConnection() {
+		String[] r = run("mkdir -m 750 /mem/d; stat -c %a /mem/d");
+		assertEquals("", r[1]);
+		assertEquals("750", r[0].trim());
+	}
+
+	@Test
+	public void statSaysTheRealPermissions() {
+		String[] r = run("echo x > /mem/a; chmod 640 /mem/a; stat -c '%a %A' /mem/a");
+		assertEquals("", r[1]);
+		assertEquals("640 -rw-r-----", r[0].trim());
+	}
+
+	@Test
+	public void cpGivesANewFileTheSourcesModeLessGroupAndOtherWrite() {
+		String[] r = run("echo x > /mem/a; chmod 777 /mem/a; cp /mem/a /mem/b; stat -c %a /mem/b");
+		assertEquals("", r[1]);
+		assertEquals("755", r[0].trim());
+	}
+
+	@Test
+	public void findByPermission() {
+		String[] r = run("mkdir /mem/w; echo x > /mem/w/a; echo x > /mem/w/b; chmod 600 /mem/w/a; chmod 644 /mem/w/b; "
+				+ "echo exact:; find /mem/w -type f -perm 600; echo all:; find /mem/w -type f -perm -044; echo any:; find /mem/w -type f -perm /044 | sort");
+		assertEquals("", r[1]);
+		assertEquals("exact:\n/mem/w/a\nall:\n/mem/w/b\nany:\n/mem/w/b", r[0].trim());
+	}
+
+	@Test
+	public void chownAndChgrpWithNumbers() {
+		String[] r = run("echo x > /mem/a; chown 1001:1002 /mem/a; echo rc=$?; find /mem -user 1001 -group 1002");
+		assertEquals("", r[1]);
+		assertTrue(r[0].contains("rc=0"), r[0]);
+		assertTrue(r[0].contains("/mem/a"), r[0]);
+		r = run("echo x > /mem/a; chgrp 1003 /mem/a; echo rc=$?; find /mem -group 1003");
+		assertEquals("", r[1]);
+		assertTrue(r[0].contains("rc=0") && r[0].contains("/mem/a"), r[0]);
+	}
+
+	@Test
+	public void chownWithAnUnknownNameSaysSo() {
+		String[] r = run("echo x > /mem/a; chown nobodyhere /mem/a");
+		assertEquals("1", r[2]);
+		assertTrue(r[1].contains("chown: changing ownership of '/mem/a': invalid user: 'nobodyhere'"), r[1]);
+	}
+
+	@Test
+	public void chownNeedsAnOperand() {
+		String[] r = run("chown root");
+		assertEquals("1", r[2]);
+		assertTrue(r[1].contains("chown: missing operand after 'root'"), r[1]);
+	}
+}

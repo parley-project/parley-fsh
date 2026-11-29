@@ -58,10 +58,13 @@ public class Ln extends ShellCommand{
 		}
 
 		List<String> paths = sa.paths;
-		if( options.contains(Arguments.s) && paths.size() >= 2 && us.bringardner.parley.files.tree.LocalFiles.isLocal(ctx.getFileSource(".")) ) {
-			// a local symbolic link holds the text given, as the system's ln makes it (ln -s bar
+		if( options.contains(Arguments.s) && paths.size() >= 2 ) {
+			// a symbolic link holds the text given, as the system's ln makes it (ln -s bar
 			// dir/foo points at dir/bar), and its target need not exist
-			return localSymbolicLinks(ctx, options, paths);
+			if( us.bringardner.parley.files.tree.LocalFiles.isLocal(ctx.getFileSource(paths.get(paths.size()-1))) ) {
+				return localSymbolicLinks(ctx, options, paths);
+			}
+			return connectedSymbolicLinks(ctx, options, paths);
 		}
 		List<FileSource> files = new ArrayList<>();
 
@@ -127,6 +130,62 @@ public class Ln extends ShellCommand{
 			} catch (IOException e) {
 				ctx.stderr.println("ln: "+shown+": "+(e instanceof java.nio.file.NoSuchFileException ? "No such file or directory"
 						: e instanceof java.nio.file.AccessDeniedException ? "Permission denied" : e.getMessage()));
+				ret = 1;
+				continue;
+			}
+			if( options.contains(Arguments.v)) {
+				ctx.stdout.println(shown+" -> "+text);
+			}
+		}
+		return ret;
+	}
+
+	/** whether something is at the link's place: a file, or a link that leads nowhere */
+	private static boolean present(FileSource link) throws IOException {
+		if( link.exists()) {
+			return true;
+		}
+		try {
+			return link.getLinkedTo() != null;
+		} catch (IOException e) {
+			// (nothing there: a file system that says so by failing)
+			return false;
+		}
+	}
+
+	/** ln -s text ... link_or_dir on a connected file system (the file source's own symbolic links; see localSymbolicLinks) */
+	private int connectedSymbolicLinks(ShellContext ctx, List<Arguments> options, List<String> paths) throws IOException {
+		String last = paths.get(paths.size()-1);
+		FileSource lastFile = ctx.getFileSource(last);
+		boolean intoDir = lastFile.isDirectory() && (lastFile.getLinkedTo() == null || !options.contains(Arguments.n) && !options.contains(Arguments.h));
+		if( paths.size() > 2 && !intoDir ) {
+			ctx.stderr.println("ln: "+last+": "+(lastFile.exists() ? "Not a directory" : "No such file or directory"));
+			return 1;
+		}
+		int ret = 0;
+		for(String text : paths.subList(0, paths.size()-1)) {
+			String name = text.replaceAll("/+$", "");
+			name = name.substring(name.lastIndexOf('/')+1);
+			FileSource link = intoDir ? lastFile.getChild(name) : lastFile;
+			String shown = intoDir ? (last.endsWith("/") ? last : last+"/")+name : last;
+			if( present(link)) {
+				if( options.contains(Arguments.i)) {
+					String str = promptAndGetReponse(ctx.stderr, ctx.stdin, "replace "+shown+"?");
+					if( !str.trim().toLowerCase().startsWith("y")) {
+						continue;
+					}
+				} else if( !options.contains(Arguments.f)) {
+					ctx.stderr.println("ln: "+shown+": File exists");
+					ret = 1;
+					continue;
+				}
+				link.delete();
+			}
+			try {
+				// (the file system's own file: the factory takes paths as the server has them, not where fsh mounted it)
+				link.getFileSourceFactory().createSymbolicLink(us.bringardner.parley.files.DelegatingFileSource.unwrap(link), text);
+			} catch (IOException e) {
+				ctx.stderr.println("ln: "+shown+": "+(e instanceof java.nio.file.AccessDeniedException ? "Permission denied" : e.getMessage()));
 				ret = 1;
 				continue;
 			}

@@ -22,6 +22,9 @@ public class Find extends ShellCommand{
 			+ "\t-path PATTERN, -wholename PATTERN   the path matches a shell pattern (* also matches /)\n"
 			+ "\t-type f|d|l                         a regular file, a directory or a symbolic link\n"
 			+ "\t-empty                              an empty file or directory\n"
+			+ "\t-perm MODE                          the permissions are exactly MODE (octal, or symbolic as chmod's);\n"
+			+ "\t-perm -MODE                         all of MODE's bits are set; -perm /MODE any of them\n"
+			+ "\t-user NAME, -group NAME             the owner or group is NAME (or the number)"
 			+ "\t-mmin N, -amin N                    modified or accessed N minutes ago\n"
 			+ "\t-mtime N, -atime N                  modified or accessed N days (24-hour periods) ago\n"
 			+ "\t-size N[cwbkMG]                     N bytes, 2-byte words, 512-byte blocks (the default),\n"
@@ -331,6 +334,36 @@ public class Find extends ShellCommand{
 					throw new BadExpression("-exec: needs a command ending with ; or {} +");
 				}
 				return TRUE;
+			}
+			case "-perm": {
+				String v = value(arg);
+				char kind = v.startsWith("-") || v.startsWith("/") ? v.charAt(0) : '=';
+				String m = kind == '=' ? v : v.substring(1);
+				int want = m.matches("[0-7]{1,4}") ? Integer.parseInt(m, 8) & 0777 : Umask.parse(fctx.sc, m, 0);
+				if( want < 0 ) {
+					throw new BadExpression("-perm: invalid mode '"+v+"'");
+				}
+				final int bits = want & 0777;
+				return (f, path, d) -> {
+					int have = Chmod.modeOf(f);
+					return kind == '-' ? (have & bits) == bits : kind == '/' ? bits == 0 || (have & bits) != 0 : have == bits;
+				};
+			}
+			case "-user":
+			case "-group": {
+				String who = value(arg);
+				boolean user = arg.equals("-user");
+				return (f, path, d) -> {
+					java.nio.file.attribute.UserPrincipal p = user ? f.getOwner() : f.getGroup();
+					if( p == null ) {
+						return false;
+					}
+					if( who.equals(p.getName())) {
+						return true;
+					}
+					return p instanceof us.bringardner.parley.files.FileSourcePrincipal && who.matches("[0-9]+")
+							&& ((us.bringardner.parley.files.FileSourcePrincipal) p).getId() == Integer.parseInt(who);
+				};
 			}
 			case "-name":
 			case "-iname": {

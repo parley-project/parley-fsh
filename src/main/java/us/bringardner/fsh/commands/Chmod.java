@@ -76,9 +76,7 @@ public class Chmod extends ShellCommand{
 	 * (setuid, setgid and sticky can't be set there). Under sudo the file source is the elevated one.
 	 */
 	private int applyConnected(ShellContext ctx, Args a, FileSource f, String label, String mode) throws IOException {
-		int current = (f.canOwnerRead() ? 0400 : 0) | (f.canOwnerWrite() ? 0200 : 0) | (f.canOwnerExecute() ? 0100 : 0)
-				| (f.canGroupRead() ? 040 : 0) | (f.canGroupWrite() ? 020 : 0) | (f.canGroupExecute() ? 010 : 0)
-				| (f.canOtherRead() ? 04 : 0) | (f.canOtherWrite() ? 02 : 0) | (f.canOtherExecute() ? 01 : 0);
+		int current = modeOf(f);
 		int bits;
 		if( mode.matches("[0-7]{1,4}")) {
 			bits = Integer.parseInt(mode, 8) & 07777;
@@ -93,6 +91,31 @@ public class Chmod extends ShellCommand{
 			ctx.stderr.println("chmod: changing permissions of '"+label+"': setuid, setgid and sticky bits can't be set on a connected file system");
 			return 1;
 		}
+		boolean ok = setBits(f, bits, current);
+		if( !ok ) {
+			ctx.stderr.println("chmod: changing permissions of '"+label+"': Operation not permitted");
+			return 1;
+		}
+		if( a.has('v') || (a.has('c') && bits != current)) {
+			ctx.stdout.println("mode of '"+label+"' "+(bits == current ? "retained as " : "changed from "+String.format("%04o", current)+" to ")+String.format("%04o", bits));
+		}
+		return 0;
+	}
+
+	/** The nine permission bits of a file of any file system (rwxrwxrwx as an octal number), as its file source says them. */
+	public static int modeOf(FileSource f) throws IOException {
+		return (f.canOwnerRead() ? 0400 : 0) | (f.canOwnerWrite() ? 0200 : 0) | (f.canOwnerExecute() ? 0100 : 0)
+				| (f.canGroupRead() ? 040 : 0) | (f.canGroupWrite() ? 020 : 0) | (f.canGroupExecute() ? 010 : 0)
+				| (f.canOtherRead() ? 04 : 0) | (f.canOtherWrite() ? 02 : 0) | (f.canOtherExecute() ? 01 : 0);
+	}
+
+	/**
+	 * Sets the nine permission bits of a file of any file system, one bit at a time through its file source (only
+	 * the bits that differ from current are changed).
+	 *
+	 * @return false if the file system refused one
+	 */
+	public static boolean setBits(FileSource f, int bits, int current) throws IOException {
 		boolean ok = true;
 		int differ = bits ^ current;
 		if( (differ & 0400) != 0 ) ok &= f.setOwnerReadable((bits & 0400) != 0);
@@ -104,14 +127,7 @@ public class Chmod extends ShellCommand{
 		if( (differ & 04) != 0 ) ok &= f.setOtherReadable((bits & 04) != 0);
 		if( (differ & 02) != 0 ) ok &= f.setOtherWritable((bits & 02) != 0);
 		if( (differ & 01) != 0 ) ok &= f.setOtherExecutable((bits & 01) != 0);
-		if( !ok ) {
-			ctx.stderr.println("chmod: changing permissions of '"+label+"': Operation not permitted");
-			return 1;
-		}
-		if( a.has('v') || (a.has('c') && bits != current)) {
-			ctx.stdout.println("mode of '"+label+"' "+(bits == current ? "retained as " : "changed from "+String.format("%04o", current)+" to ")+String.format("%04o", bits));
-		}
-		return 0;
+		return ok;
 	}
 
 	private int applyLocal(ShellContext ctx, Args a, FileSource f, String label, String mode) throws IOException {
