@@ -81,4 +81,18 @@ public class TestConnectedFiles {
 		assertEquals("1", r[2]);
 		assertTrue(r[1].contains("chown: missing operand after 'root'"), r[1]);
 	}
+
+	@Test
+	public void testOptionsThatAConnectedFileSystemCantAnswerAreFalse() {
+		String[] r = run("echo x > /mem/a; for o in -b -c -p -S -u -g -k; do test $o /mem/a && echo \"$o true\"; done; test -e /mem/a && echo here");
+		assertEquals("", r[1]);
+		assertEquals("here", r[0].trim());
+	}
+
+	@Test
+	public void testNIsFalseForAFileNotChangedSinceItWasRead() {
+		String[] r = run("echo x > /mem/a; test -N /mem/a; echo rc=$?; test -N /mem/missing; echo rc=$?");
+		assertEquals("", r[1]);
+		assertTrue(r[0].contains("rc=1") && !r[0].contains("rc=0"), r[0]);
+	}
 }

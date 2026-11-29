@@ -165,6 +165,11 @@ public class TestSudoRealServer {
 				assertEquals(0, r.status);
 				assertTrue(r.out.contains("Filesystem") && r.out.contains(d), r.out);
 
+				// test -O -G -r are answered for the person on the server
+				r = run(c, "test -O "+d+"/b && echo mine; test -G "+d+"/b && echo group; test -r "+d+"/b && echo readable");
+				assertEquals("mine\ngroup\nreadable", r.out.trim().replace("\r", ""));
+				assertEquals("", r.err);
+
 				// only root can give a file away: the person is refused, sudo does it
 				r = run(c, "chown 0:0 "+d+"/a");
 				assertFalse(r.status == 0, "the person can't: "+r.out);
@@ -172,6 +177,9 @@ public class TestSudoRealServer {
 				r = run(c, "sudo chown 0:0 "+d+"/a; ls -l "+d+"/a");
 				assertEquals("", r.err);
 				assertTrue(r.out.contains(" root "), r.out);
+				// (now root's, and 700: not the person's, and not readable by them)
+				r = run(c, "test -O "+d+"/a || echo notmine; test -r "+d+"/a || echo unreadable");
+				assertEquals("notmine\nunreadable", r.out.trim().replace("\r", ""));
 				r = run(c, "find "+d+" -user root");
 				assertEquals(d+"/a", r.out.trim());
 				r = run(c, "sudo chgrp 0 "+d+"/b; echo rc=$?");

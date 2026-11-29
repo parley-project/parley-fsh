@@ -457,6 +457,19 @@ public class Test extends ShellCommand{
 			case "-x": return file.exists() && file.canExecute();
 			case "-h":
 			case "-L": return file.exists() && file.getLinkedTo() != null;
+			// (who the user is, and the file's times, are the file system's own answers)
+			case "-O": {
+				java.nio.file.attribute.UserPrincipal owner = file.exists() ? file.getOwner() : null;
+				String me = file.getFileSourceFactory().whoAmI().getName();
+				return owner != null && me != null && me.equalsIgnoreCase(owner.getName());
+			}
+			case "-G": {
+				java.nio.file.attribute.GroupPrincipal group = file.exists() ? file.getGroup() : null;
+				us.bringardner.parley.files.FileSourceGroup mine = file.getFileSourceFactory().whoAmI().getGroup();
+				return group != null && mine != null && mine.getName() != null && mine.getName().equals(group.getName());
+			}
+			case "-N": return file.exists() && file.lastModified() > file.lastAccessTime();
+			// (-b -c -p -S -u -g -k: a connected file system doesn't say, so they are false)
 			default: return false;
 			}
 		} catch (IOException e) {

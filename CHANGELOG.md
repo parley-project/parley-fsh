@@ -10,8 +10,10 @@
 - New: `chown` and `chgrp` (`-R`, `-v`, `-c`) for local and connected files; names on a connected file system are
   looked up in its `/etc/passwd` and `/etc/group`, numbers are used as given. With `sudo` they reach files the
   person can't change (`sudo chown root:root /prod/etc/app.conf`).
-- Not changed: `test -u`, `-g` and `-k` (setuid, setgid, sticky) answer only for local files, as the file API
-  doesn't carry those bits.
+- `test -O`, `-G` and `-N` answer for files of a connected file system: the owner and group are compared with
+  the user the file system says is logged in (`whoAmI()`), and `-N` compares the modified and access times.
+- Not changed: `test -b -c -p -S -u -g -k` (device, pipe, socket, setuid, setgid, sticky) are false for files of a
+  connected file system, as in bash for a test that isn't true; the file API doesn't carry those.
 
 ### Changed (2026-11-29: chmod on connected files)
 
