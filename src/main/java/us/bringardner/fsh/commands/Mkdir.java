@@ -101,8 +101,8 @@ public class Mkdir extends ShellCommand{
 				ret = 1;
 				continue;
 			}
-			if( bits != null && !us.bringardner.parley.files.tree.LocalFiles.isLocal(dir) ) {
-				// a connected file system: the nine bits through the file source
+			if( bits != null ) {
+				// the nine bits through the file source
 				try {
 					if( !Chmod.setBits(dir, bits & 0777, Chmod.modeOf(dir))) {
 						ctx.stderr.println("mkdir: "+path+": cannot set the mode: Operation not permitted");
@@ -112,29 +112,9 @@ public class Mkdir extends ShellCommand{
 					ctx.stderr.println("mkdir: "+path+": "+e.getMessage());
 					ret = 1;
 				}
-			} else if( bits != null ) {
-				try {
-					java.nio.file.Files.setPosixFilePermissions(us.bringardner.parley.files.tree.LocalFiles.of(dir).toPath(), permissions(bits));
-				} catch (Exception e) {
-					ctx.stderr.println("mkdir: "+path+": "+e.getMessage());
-					ret = 1;
-				}
 			}
 			if( verbose ) {
 				ctx.stdout.println("mkdir: "+dir);
-			}
-		}
-		return ret;
-	}
-
-	/** rwxrwxrwx bits as posix permissions */
-	static java.util.Set<java.nio.file.attribute.PosixFilePermission> permissions(int bits) {
-		java.util.Set<java.nio.file.attribute.PosixFilePermission> ret = java.util.EnumSet.noneOf(java.nio.file.attribute.PosixFilePermission.class);
-		java.nio.file.attribute.PosixFilePermission [] all = java.nio.file.attribute.PosixFilePermission.values();
-		// (OWNER_READ ... OTHERS_EXECUTE: bit 8 down to bit 0)
-		for (int i = 0; i < 9; i++) {
-			if( (bits & (0400 >> i)) != 0 ) {
-				ret.add(all[i]);
 			}
 		}
 		return ret;

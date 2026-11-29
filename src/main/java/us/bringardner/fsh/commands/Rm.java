@@ -105,13 +105,14 @@ public class Rm extends ShellCommand{
 	}
 
 	private void remove(ShellContext ctx, List<Arguments> options, FileSource file, String rootType, boolean asked) throws IOException {
-		if( us.bringardner.parley.files.tree.LocalFiles.isLocal(file)
-				&& java.nio.file.Files.isSymbolicLink(us.bringardner.parley.files.tree.LocalFiles.of(file).toPath())) {
+		if( file.getLinkedTo() != null ) {
 			// a link (to a directory too) is removed itself, not what it points to
 			if( !confirm(ctx, options, file)) {
 				return;
 			}
-			java.nio.file.Files.delete(us.bringardner.parley.files.tree.LocalFiles.of(file).toPath());
+			if( !file.delete() ) {
+				throw new IOException("cannot remove");
+			}
 			if( options.contains(Arguments.v)) {
 				ctx.stdout.println(file.getAbsolutePath());
 			}

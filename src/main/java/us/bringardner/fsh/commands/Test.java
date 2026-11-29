@@ -431,9 +431,9 @@ public class Test extends ShellCommand{
 			case "-u": return (mode & 04000) != 0;
 			case "-g": return (mode & 02000) != 0;
 			case "-k": return (mode & 01000) != 0;
-			case "-r": return java.nio.file.Files.isReadable(path);
-			case "-w": return java.nio.file.Files.isWritable(path);
-			case "-x": return java.nio.file.Files.isExecutable(path);
+			case "-r": return access(ctx, val, 'r');
+			case "-w": return access(ctx, val, 'w');
+			case "-x": return access(ctx, val, 'x');
 			case "-O": return String.valueOf(st.get("uid")).equals(String.valueOf(ctx.getVariable("EUID")));
 			case "-G": return String.valueOf(st.get("gid")).equals(String.valueOf(firstGroup(ctx)));
 			case "-N": {
@@ -472,6 +472,16 @@ public class Test extends ShellCommand{
 			// (-b -c -p -S -u -g -k: a connected file system doesn't say, so they are false)
 			default: return false;
 			}
+		} catch (IOException e) {
+			return false;
+		}
+	}
+
+	/** whether the user can read, write or run the file, as its file system says */
+	private static boolean access(ShellContext ctx, String val, char what) {
+		try {
+			FileSource f = ctx.getFileSource(val);
+			return what == 'r' ? f.canRead() : what == 'w' ? f.canWrite() : f.canExecute();
 		} catch (IOException e) {
 			return false;
 		}

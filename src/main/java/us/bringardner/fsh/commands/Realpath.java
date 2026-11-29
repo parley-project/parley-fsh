@@ -1,13 +1,10 @@
 package us.bringardner.fsh.commands;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 import us.bringardner.fsh.ShellCommand;
 import us.bringardner.fsh.ShellContext;
 import us.bringardner.parley.files.FileSource;
-import us.bringardner.parley.files.tree.LocalFiles;
 
 /** realpath and readlink, modeled on the GNU commands. */
 public class Realpath extends ShellCommand{
@@ -54,14 +51,10 @@ public class Realpath extends ShellCommand{
 			FileSource f = ctx.console.createFileSource(p);
 			if( !canon ) {
 				String target = null;
-				if( LocalFiles.isLocal(f)) {
-					Path path = LocalFiles.of(f).toPath();
-					if( Files.isSymbolicLink(path)) {
-						target = Files.readSymbolicLink(path).toString().replace('\\', '/');
-					}
-				} else if( f.getLinkedTo() != null ) {
-					// a connected file system: the link's text as it keeps it
-					target = f.getLinkText();
+				if( f.getLinkedTo() != null ) {
+					// the link's text as the file system keeps it
+					String text = f.getLinkText();
+					target = text == null ? null : text.replace('\\', '/');
 				}
 				if( target == null ) {
 					ret = 1;

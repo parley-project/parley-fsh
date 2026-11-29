@@ -1,16 +1,10 @@
 package us.bringardner.fsh.commands;
 
-import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermission;
-import java.util.Set;
 
 import us.bringardner.fsh.ShellCommand;
 import us.bringardner.fsh.ShellContext;
 import us.bringardner.parley.files.FileSource;
-import us.bringardner.parley.files.tree.LocalFiles;
 
 /**
  * chmod, modeled on the GNU chmod, for local files and for files of a connected file system (the nine permission
@@ -59,7 +53,7 @@ public class Chmod extends ShellCommand{
 	}
 
 	private int apply(ShellContext ctx, Args a, FileSource f, String label, String mode) throws IOException {
-		int ret = LocalFiles.isLocal(f) ? applyLocal(ctx, a, f, label, mode) : applyConnected(ctx, a, f, label, mode);
+		int ret = applyBits(ctx, a, f, label, mode);
 		if( a.has('R') && f.isDirectory()) {
 			FileSource [] kids = f.listFiles();
 			if( kids != null ) {
@@ -72,10 +66,10 @@ public class Chmod extends ShellCommand{
 	}
 
 	/**
-	 * A file of a connected file system (sftp, ...): the nine permission bits, one by one through the file source
-	 * (setuid, setgid and sticky can't be set there). Under sudo the file source is the elevated one.
+	 * A file of any file system: the nine permission bits, one by one through the file source (setuid, setgid and
+	 * sticky are not in a file source, by design). Under sudo the file source is the elevated one.
 	 */
-	private int applyConnected(ShellContext ctx, Args a, FileSource f, String label, String mode) throws IOException {
+	private int applyBits(ShellContext ctx, Args a, FileSource f, String label, String mode) throws IOException {
 		int current = modeOf(f);
 		int bits;
 		if( mode.matches("[0-7]{1,4}")) {
@@ -88,7 +82,7 @@ public class Chmod extends ShellCommand{
 			}
 		}
 		if( (bits & 07000) != 0 ) {
-			ctx.stderr.println("chmod: changing permissions of '"+label+"': setuid, setgid and sticky bits can't be set on a connected file system");
+			ctx.stderr.println("chmod: changing permissions of '"+label+"': setuid, setgid and sticky bits can't be set");
 			return 1;
 		}
 		boolean ok = setBits(f, bits, current);
@@ -128,51 +122,5 @@ public class Chmod extends ShellCommand{
 		if( (differ & 02) != 0 ) ok &= f.setOtherWritable((bits & 02) != 0);
 		if( (differ & 01) != 0 ) ok &= f.setOtherExecutable((bits & 01) != 0);
 		return ok;
-	}
-
-	private int applyLocal(ShellContext ctx, Args a, FileSource f, String label, String mode) throws IOException {
-		int ret = 0;
-		File file = LocalFiles.of(f);
-		Path path = file.toPath();
-		int current = current(file, path);
-		int bits;
-		if( mode.matches("[0-7]{1,4}")) {
-			bits = Integer.parseInt(mode, 8) & 07777;
-		} else {
-			bits = Umask.parse(ctx, mode, current);
-			if( bits < 0 ) {
-				ctx.stderr.println("chmod: invalid mode: '"+mode+"'");
-				return 1;
-			}
-		}
-		try {
-			try {
-				Files.setPosixFilePermissions(path, Mkdir.permissions(bits));
-			} catch (UnsupportedOperationException e) {
-				file.setWritable((bits & 0200) != 0, true);
-				file.setExecutable((bits & 0100) != 0, true);
-				file.setReadable((bits & 0400) != 0, true);
-			}
-			if( a.has('v') || (a.has('c') && bits != current)) {
-				ctx.stdout.println("mode of '"+label+"' "+(bits == current ? "retained as " : "changed from "+String.format("%04o", current)+" to ")+String.format("%04o", bits));
-			}
-		} catch (IOException e) {
-			ctx.stderr.println("chmod: changing permissions of '"+label+"': "+e.getMessage());
-			ret = 1;
-		}
-		return ret;
-	}
-
-	private static int current(File file, Path path) {
-		try {
-			Set<PosixFilePermission> ps = Files.getPosixFilePermissions(path);
-			int bits = 0;
-			for (PosixFilePermission p : ps) {
-				bits |= 0400 >> p.ordinal();
-			}
-			return bits;
-		} catch (UnsupportedOperationException | IOException e) {
-			return (file.canRead() ? 0444 : 0) | (file.canWrite() ? 0222 : 0) | (file.canExecute() ? 0111 : 0);
-		}
 	}
 }

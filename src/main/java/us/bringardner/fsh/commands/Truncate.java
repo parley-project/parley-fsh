@@ -3,12 +3,10 @@ package us.bringardner.fsh.commands;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.io.RandomAccessFile;
 
 import us.bringardner.fsh.ShellCommand;
 import us.bringardner.fsh.ShellContext;
 import us.bringardner.parley.files.FileSource;
-import us.bringardner.parley.files.tree.LocalFiles;
 
 /** truncate, modeled on the GNU truncate: sets the size of files. */
 public class Truncate extends ShellCommand{
@@ -61,11 +59,11 @@ public class Truncate extends ShellCommand{
 			}
 			long current = f.contentLength();
 			long size = rel == '+' ? current+amount : rel == '-' ? Math.max(0, current-amount) : amount;
-			if( LocalFiles.isLocal(f)) {
-				try (RandomAccessFile raf = new RandomAccessFile(LocalFiles.of(f), "rw")) {
-					raf.setLength(size);
-				}
+			try (us.bringardner.parley.files.IRandomAccessStream raf = f.getRandomAccessStream("rw")) {
+				raf.setLength(size);
 				continue;
+			} catch (IOException e) {
+				// (a file system with no random access: the file is written again, below)
 			}
 			byte [] data = new byte[(int) size];
 			try (InputStream in = f.getInputStream()) {

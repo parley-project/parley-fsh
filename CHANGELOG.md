@@ -10,6 +10,12 @@
 - New: `chown` and `chgrp` (`-R`, `-v`, `-c`) for local and connected files; names on a connected file system are
   looked up in its `/etc/passwd` and `/etc/group`, numbers are used as given. With `sudo` they reach files the
   person can't change (`sudo chown root:root /prod/etc/app.conf`).
+- The commands ask the file source, not the local disk, for links, permission bits, owners, times, sizes, space and
+  canonical paths, so a file of a local or a connected file system is treated the same: `ls -l` (links), `rm` of a
+  link, `readlink`/`realpath`, `ln -s`, `chmod`, `mkdir -m`, `cp`'s mode, `truncate`, `cd -P`, `pwd -P`, globbing
+  (GLOBSORT size/blocks/mtime/atime) and `test -r -w -x`. `chmod` of setuid, setgid or sticky says it can't, as it
+  did on a connection. Still local, as the file source doesn't carry them: inode, device, link count, setuid and
+  sticky bits, special file types, ctime, a file system's name and type (`df`), and local `chown NAME`.
 - `bind -f` (and `$include` in an inputrc, and the startup `~/.inputrc`) and `which /path/name` read through the
   shell's file system, so they see files of a connected file system as `cat` does, not only local ones.
 - `test -O`, `-G` and `-N` answer for files of a connected file system: the owner and group are compared with

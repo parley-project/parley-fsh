@@ -122,8 +122,7 @@ public class Glob {
 					String child = join(path, unescape(segment));
 					FileSource file = ctx.console.createFileSource(child);
 					FileSource parent = path.isEmpty() ? null : ctx.console.createFileSource(path);
-					if( us.bringardner.parley.files.tree.LocalFiles.isLocal(parent)
-							&& !java.nio.file.Files.isExecutable(us.bringardner.parley.files.tree.LocalFiles.of(parent).toPath())) {
+					if( parent != null && parent.exists() && !parent.canExecute()) {
 						// nothing in a directory that cannot be searched (readable/. as well)
 						continue;
 					}
@@ -301,18 +300,17 @@ public class Glob {
 	private static long attribute(ShellContext ctx, String path, String key) {
 		try {
 			FileSource f = ctx.console.createFileSource(path);
-			if( !us.bringardner.parley.files.tree.LocalFiles.isLocal(f)) {
-				return 0;
-			}
-			java.nio.file.Path p = us.bringardner.parley.files.tree.LocalFiles.of(f).toPath();
-			java.nio.file.attribute.BasicFileAttributes a = java.nio.file.Files.readAttributes(p, java.nio.file.attribute.BasicFileAttributes.class);
 			switch (key) {
-			case "size": return a.size();
-			case "blocks": return (a.size()+511)/512;
-			case "mtime": return a.lastModifiedTime().to(TIME_UNIT);
-			case "atime": return a.lastAccessTime().to(TIME_UNIT);
+			case "size": return f.contentLength();
+			case "blocks": return (f.contentLength()+511)/512;
+			case "mtime": return TIME_UNIT.convert(f.lastModified(), java.util.concurrent.TimeUnit.MILLISECONDS);
+			case "atime": return TIME_UNIT.convert(f.lastAccessTime(), java.util.concurrent.TimeUnit.MILLISECONDS);
 			default: {
-				Object c = java.nio.file.Files.getAttribute(p, "unix:ctime");
+				// (the status change time is not in FileSource, by design: a local file has it)
+				if( !us.bringardner.parley.files.tree.LocalFiles.isLocal(f)) {
+					return 0;
+				}
+				Object c = java.nio.file.Files.getAttribute(us.bringardner.parley.files.tree.LocalFiles.of(f).toPath(), "unix:ctime");
 				return c instanceof java.nio.file.attribute.FileTime ? ((java.nio.file.attribute.FileTime) c).to(TIME_UNIT) : 0;
 			}
 			}
@@ -340,8 +338,7 @@ public class Glob {
 			String child = join(path, name);
 			if( kid.isDirectory()) {
 				// a link to a directory: listed by a last **, never gone into (as bash's)
-				boolean link = us.bringardner.parley.files.tree.LocalFiles.isLocal(kid)
-						&& java.nio.file.Files.isSymbolicLink(us.bringardner.parley.files.tree.LocalFiles.of(kid).toPath());
+				boolean link = kid.getLinkedTo() != null;
 				if( !link || last ) {
 					out.add(child);
 				}

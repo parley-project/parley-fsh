@@ -329,8 +329,11 @@ public class Ls extends ShellCommand {
 	}
 
 	private static boolean isLink(FileSource file) {
-		return us.bringardner.parley.files.tree.LocalFiles.isLocal(file)
-				&& java.nio.file.Files.isSymbolicLink(us.bringardner.parley.files.tree.LocalFiles.of(file).toPath());
+		try {
+			return file.getLinkedTo() != null;
+		} catch (IOException e) {
+			return false;
+		}
 	}
 
 	private void listRecursive(ShellContext ctx,List<String> output,List<LsArgument> options, FileSource [] files1) throws IOException {
@@ -470,8 +473,7 @@ public class Ls extends ShellCommand {
 	//-rw-rw-r--    1     ec2-user ec2-user    2186     Feb  2 08:41 build.txt
 	/** file is there: it exists, or it is a symbolic link (one whose target does not exist is listed too, as ls does) */
 	private static boolean present(FileSource file) throws IOException {
-		return file.exists() || us.bringardner.parley.files.tree.LocalFiles.isLocal(file)
-				&& java.nio.file.Files.isSymbolicLink(us.bringardner.parley.files.tree.LocalFiles.of(file).toPath());
+		return file.exists() || isLink(file);
 	}
 
 	private  void print(ShellContext ctx, List<String> out,List<LsArgument> args, FileSource file) throws IOException {
@@ -497,22 +499,13 @@ public class Ls extends ShellCommand {
 		if(label == null && isHidden(file) && !args.contains(LsArgument.a)) {
 			return;
 		}
-		java.nio.file.Path link = us.bringardner.parley.files.tree.LocalFiles.isLocal(file)
-				&& java.nio.file.Files.isSymbolicLink(us.bringardner.parley.files.tree.LocalFiles.of(file).toPath()) ? us.bringardner.parley.files.tree.LocalFiles.of(file).toPath() : null;
+		// a symbolic link is listed as itself: l, its own attributes, and the text it holds (as ls shows it)
+		final FileSource lf = file;
+		String linkText = isLink(lf) ? orElse(()->lf.getLinkText(), null) : null;
 		if(!args.contains(LsArgument.l) && !args.contains(LsArgument.g)) {
 			out.add(label != null ? label : file.getName());
-		} else if( link != null ) {
-			// a symbolic link as itself: l, its own attributes, and what it points at (as ls shows it)
-			java.nio.file.attribute.PosixFileAttributes a = java.nio.file.Files.readAttributes(link,
-					java.nio.file.attribute.PosixFileAttributes.class, java.nio.file.LinkOption.NOFOLLOW_LINKS);
-			String nameStr = (label == null ? formatName(args, file) : args.contains(LsArgument.Q) ? "\""+label+"\"" : label)
-					+" -> "+java.nio.file.Files.readSymbolicLink(link);
-			out.add(String.format("%s %s %s  %s %s  %s %s", "l"+java.nio.file.attribute.PosixFilePermissions.toString(a.permissions()), "1",
-					args.contains(LsArgument.g) ? "" : a.owner().getName(), args.contains(LsArgument.G) ? "" : a.group().getName(),
-					String.valueOf(a.size()), formatDate(a.lastModifiedTime().toMillis()), nameStr));
 		} else {
-			final FileSource lf = file;
-			String permStr = (file.isDirectory()?"d":"-")+orElse(()->formatPermission(lf), "?????????");
+			String permStr = (linkText != null ? "l" : file.isDirectory()?"d":"-")+orElse(()->formatPermission(lf), "?????????");
 			String linkStr = orElse(()->formatLink(args,lf), "1");
 			String userStr = orElse(()->formatUser(args,lf), "?");
 			String groupStr = orElse(()->formatGroup(args,lf), "?");
@@ -521,7 +514,9 @@ public class Ls extends ShellCommand {
 			String nameStr = label == null ? formatName(args,file) : args.contains(LsArgument.Q) ? "\""+label+"\"" : label;
 			// a connection (connect ... /mem) shows what is connected there, as a link shows its target
 			String connected = orElse(()->ctx.console.connectionAt(lf.getAbsolutePath()), null);
-			if( connected != null ) {
+			if( linkText != null ) {
+				nameStr += " -> "+linkText;
+			} else if( connected != null ) {
 				nameStr += " -> "+connected;
 			}
 

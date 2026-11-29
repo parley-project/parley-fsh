@@ -30,7 +30,7 @@ public class Pwd extends ShellCommand{
 				physical = false;
 			}
 		}
-		if( physical && us.bringardner.parley.files.tree.LocalFiles.isLocal(dir) ) {
+		if( physical ) {
 			// every link in the path resolved (the library's canonical path resolves them on Windows,
 			// where java.io.File's does not; it is written with '/', the platform's own is shown)
 			String real = dir.getCanonicalPath();

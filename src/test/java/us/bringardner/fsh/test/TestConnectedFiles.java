@@ -114,4 +114,20 @@ public class TestConnectedFiles {
 		assertEquals("", r[1]);
 		assertEquals("/mem/prog\nrc=0\nrc=1", r[0].trim().replace("\r", ""));
 	}
+
+	@org.junit.jupiter.api.io.TempDir
+	java.nio.file.Path tmp;
+
+	@Test
+	public void linksOfTheLocalFileSystemThroughTheFileSource() throws Exception {
+		String d = tmp.toString();
+		String[] r = run("echo x > "+d+"/t; ln -s t "+d+"/ok; ln -s gone "+d+"/dangling; ls -l "+d+" | sort; readlink "+d+"/ok; rm "+d+"/ok "+d+"/dangling; ls "+d);
+		assertEquals("", r[1]);
+		assertTrue(r[0].matches("(?s).*\\blrw\\S* .* dangling -> gone\\n.*"), r[0]);
+		assertTrue(r[0].contains(" ok -> t"), r[0]);
+		assertTrue(r[0].contains("\nt\n") || r[0].endsWith("\nt\n") || r[0].trim().endsWith("t"), r[0]);
+		assertTrue(java.nio.file.Files.exists(tmp.resolve("t")));
+		assertFalse(java.nio.file.Files.exists(tmp.resolve("ok"), java.nio.file.LinkOption.NOFOLLOW_LINKS));
+		assertFalse(java.nio.file.Files.exists(tmp.resolve("dangling"), java.nio.file.LinkOption.NOFOLLOW_LINKS));
+	}
 }
