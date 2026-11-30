@@ -1030,6 +1030,7 @@ delimiter
 		handleMetaSignal(ConsoleMetaSignal.Exit);
 		System_out.flush();
 		System_err.flush();
+		disconnectAll(EXIT_DISCONNECT_MILLIS);
 		System.exit(128+signum);
 	}
 
@@ -1192,6 +1193,8 @@ delimiter
 		if( console.isRunning()) {
 			console.stop();
 		}
+		// (after the jobs and the logout, which may still be using them)
+		console.disconnectAll(EXIT_DISCONNECT_MILLIS);
 		KeyboardReader kb = console.getKeyboadReader(false);
 		if (kb instanceof ConsoleFrame) {
 			ConsoleFrame cf = (ConsoleFrame) kb;
@@ -1329,6 +1332,7 @@ delimiter
 					}
 				}
 				c.runLogout();
+				c.disconnectAll(EXIT_DISCONNECT_MILLIS);
 				System.exit(c.getLastExitCode());
 			} else {
 				Console.exit(c,ret);
@@ -4700,6 +4704,50 @@ delimiter
 		FileSourceFactory factory = removed.getFileSourceFactory();
 		if( factory != null && !tree.uses(factory)) {
 			factory.disConnect();
+		}
+	}
+
+	/** how long a shell that is ending waits for its connections to close */
+	static final long EXIT_DISCONNECT_MILLIS = 5000;
+
+	/**
+	 * Disconnects every connection the shell has, as disconnect does for each, so a remote file system
+	 * is closed properly (an sftp session says goodbye, an ftp one QUITs) when the shell ends, instead of
+	 * being dropped when the program does. One that won't close doesn't keep the others from closing,
+	 * and an unreachable server can't keep the shell from ending: it waits at most waitMillis.
+	 */
+	public void disconnectAll(long waitMillis) {
+		Thread t = new Thread(this::disconnectEach, "fsh disconnect all");
+		t.setDaemon(true);
+		t.start();
+		try {
+			t.join(waitMillis);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+	}
+
+	private void disconnectEach() {
+		if( tree == null ) {
+			return;
+		}
+		Map<String, FileSource> now;
+		try {
+			now = new TreeMap<>(tree.connections());
+		} catch (RuntimeException e) {
+			return;
+		}
+		for(Map.Entry<String, FileSource> e : now.entrySet()) {
+			FileSourceFactory f = e.getValue().getFileSourceFactory();
+			if( f == null || f == FileSourceFactory.getDefaultFactory()) {
+				// (the shell's own file system isn't a connection to close)
+				continue;
+			}
+			try {
+				disconnect(e.getKey());
+			} catch (IOException | RuntimeException ex) {
+				// (the others still close)
+			}
 		}
 	}
 

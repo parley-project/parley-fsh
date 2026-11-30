@@ -2,6 +2,13 @@
 
 ## 2.0.0 (unreleased)
 
+### Fixed (2026-11-29: exit disconnects the connections)
+
+- When the shell ends (`exit`, end of a script or `-c`, end of a typed session, or SIGHUP/SIGTERM) it disconnects the
+  file systems it connected, as `disconnect` does, so a remote one (sftp, ftp, ...) is closed properly instead of being
+  dropped when the program ends. A connection that won't close doesn't keep the others from closing, and the shell
+  waits at most 5 seconds for them, so an unreachable server can't keep it from ending.
+
 ### Changed (2026-11-29: read -t 0)
 
 - `read -t 0` says there is input when the input is at its end, as bash does: an empty file and `/dev/null` are
