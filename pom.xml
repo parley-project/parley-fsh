@@ -476,6 +476,8 @@
 										<exclude>META-INF/*.RSA</exclude>
 										<exclude>META-INF/versions/*/module-info.class</exclude>
 										<exclude>module-info.class</exclude>
+										<!-- (each jar has its own list for running it; the launcher plugin writes fsh's after this) -->
+										<exclude>META-INF/parley/launcher.list</exclude>
 									</excludes>
 								</filter>
 							</filters>
