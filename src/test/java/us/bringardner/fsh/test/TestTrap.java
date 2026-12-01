@@ -9,7 +9,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import sun.misc.Signal;
+import us.bringardner.fsh.signal.OsSignals.Sig;
 import us.bringardner.fsh.Console;
 
 public class TestTrap extends AbstractConsoleTest {
@@ -74,9 +74,9 @@ public class TestTrap extends AbstractConsoleTest {
 				if( line.startsWith("SIG")) {
 					line = line.substring(3);
 				}
-				Signal signal = new Signal(line);
+				Sig signal = Sig.of(line);
 				try {
-					Signal.raise(signal);	
+					signal.raise();	
 				} catch (Exception e) {
 					e.printStackTrace();
 				}

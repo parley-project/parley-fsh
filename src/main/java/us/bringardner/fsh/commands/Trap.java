@@ -4,13 +4,12 @@ import java.io.IOException;
 import java.util.Map;
 import java.util.TreeMap;
 
-import sun.misc.Signal;
-import sun.misc.SignalHandler;
 import us.bringardner.fsh.Console.ConsoleMetaSignal;
 import us.bringardner.fsh.ShellCommand;
 import us.bringardner.fsh.ShellContext;
+import us.bringardner.fsh.signal.OsSignals.Sig;
 
-public class Trap extends ShellCommand implements SignalHandler {
+public class Trap extends ShellCommand {
 	static String name = "trap";
 	// physical 
 	static String help = "trap [-lpP] [action] [sigspec ...]\n"
@@ -67,11 +66,11 @@ public class Trap extends ShellCommand implements SignalHandler {
 					Map<Integer,String> tmp = new TreeMap<>();
 					for(String name : COMMON_NAMES) {
 						try {
-							Signal s = new Signal(name);
+							Sig s = Sig.of(name);
 							tmp.put(s.getNumber(),s.getName());
 						} catch (Exception e) {
 							try {
-								Signal s = new Signal(name.toLowerCase());
+								Sig s = Sig.of(name.toLowerCase());
 								tmp.put(s.getNumber(),s.getName());
 							} catch (Exception e2) {
 							}
@@ -187,7 +186,7 @@ public class Trap extends ShellCommand implements SignalHandler {
 				continue;
 			}
 			try {
-				ctx.console.setTrap(ctx, new Signal(n.substring(3)), a);
+				ctx.console.setTrap(ctx, Sig.of(n.substring(3)), a);
 			} catch (Exception e) {
 				ctx.error("trap: "+w+": invalid signal specification");
 				ret = 1;
@@ -226,12 +225,6 @@ public class Trap extends ShellCommand implements SignalHandler {
 			}
 		}
 		return "SIG"+val;
-	}
-
-	@Override
-	public void handle(Signal sig) {
-		// TODO Auto-generated method stub
-		
 	}
 
 }

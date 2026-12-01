@@ -29,7 +29,8 @@ import java.util.concurrent.Executors;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
-import sun.misc.Signal;
+import us.bringardner.fsh.signal.OsSignals;
+import us.bringardner.fsh.signal.OsSignals.Sig;
 import us.bringardner.fsh.ShellContext.LoopControl;
 import us.bringardner.fsh.commands.*;
 import us.bringardner.fsh.job.ForgroundJob;
@@ -860,9 +861,9 @@ delimiter
 		}
 		for(Integer  i : signals.keySet()) {
 			String name = signals.get(i);
-			Signal signal = new Signal(name);
+			Sig signal = Sig.of(name);
 			try {
-				sun.misc.SignalHandler handler = (s)->{
+				OsSignals.Handler handler = (s)->{
 					Console c = shell;
 					if( c != null ) {
 						c.osSignal(s.getNumber(), name);
@@ -872,10 +873,10 @@ delimiter
 					// (ignored when the shell started, though the JVM may handle it now)
 					SignalState.IGNORED_AT_START.add(signal.getNumber());
 				}
-				sun.misc.SignalHandler old = Signal.handle(signal, handler);
-				if( (old == sun.misc.SignalHandler.SIG_IGN || launcherIgnored.contains(signal.getNumber())) && !name.equals("PIPE") && !name.equals("CHLD")) {
+				OsSignals.Disposition old = OsSignals.install(signal, handler);
+				if( (old.isIgnored() || launcherIgnored.contains(signal.getNumber())) && !name.equals("PIPE") && !name.equals("CHLD")) {
 					// ignored when the shell started: it stays so, and cannot be trapped (bash's)
-					Signal.handle(signal, sun.misc.SignalHandler.SIG_IGN);
+					OsSignals.ignore(signal);
 					SignalState.IGNORED_AT_START.add(signal.getNumber());
 				}
 				SignalState.HANDLERS.put(signal.getNumber(), handler);
@@ -5111,7 +5112,7 @@ delimiter
 	}
 
 	/** trap action SIG: the action replaces the one before; null removes it */
-	public void setTrap(ShellContext ctx, Signal signal, String action) {
+	public void setTrap(ShellContext ctx, Sig signal, String action) {
 		if( SignalState.IGNORED_AT_START.contains(signal.getNumber()) || ignoredAtStart.contains(signal.getNumber())) {
 			// (ignored when the shell started: it cannot be trapped or reset)
 			return;
@@ -5134,20 +5135,24 @@ delimiter
 	/** (a holder: the static block that registers the handlers runs before the fields below it) */
 	private static final class SignalState {
 		static final java.util.Set<Integer> IGNORED_AT_START = java.util.concurrent.ConcurrentHashMap.newKeySet();
-		static final Map<Integer,sun.misc.SignalHandler> HANDLERS = new ConcurrentHashMap<>();
+		static final Map<Integer,OsSignals.Handler> HANDLERS = new ConcurrentHashMap<>();
 	}
 
 	/**
 	 * trap '' SIG: the shell ignores it for real, so the programs it starts ignore it too (as
 	 * bash's SIG_IGN, which exec keeps); another trap gives it back to the shell's handler.
 	 */
-	private static void ignoreForPrograms(Signal signal, boolean ignore) {
-		sun.misc.SignalHandler handler = SignalState.HANDLERS.get(signal.getNumber());
+	private static void ignoreForPrograms(Sig signal, boolean ignore) {
+		OsSignals.Handler handler = SignalState.HANDLERS.get(signal.getNumber());
 		if( handler == null || signal.getName().equals("INT") || signal.getName().equals("CHLD")) {
 			return;
 		}
 		try {
-			Signal.handle(signal, ignore ? sun.misc.SignalHandler.SIG_IGN : handler);
+			if( ignore ) {
+				OsSignals.ignore(signal);
+			} else {
+				OsSignals.install(signal, handler);
+			}
 		} catch (Exception e) {
 		}
 	}
@@ -5289,7 +5294,7 @@ delimiter
 
 	private  Map<Integer,List<ConsoleSignalHandler>> osSignalHandlers = new ConcurrentSkipListMap<>();
 
-	public void registerHandler(ShellContext ctx,final Signal signal, String action) {
+	public void registerHandler(ShellContext ctx,final Sig signal, String action) {
 		ConsoleSignalHandler handler = new ConsoleSignalHandler(ctx,action);
 		osSignalHandlers.computeIfAbsent(signal.getNumber(), k -> new CopyOnWriteArrayList<>()).add(handler);
 	}

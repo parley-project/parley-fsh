@@ -18,7 +18,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
-import sun.misc.Signal;
+import us.bringardner.fsh.signal.OsSignals.Sig;
 
 /**
  * The workings of a GUI console, for any UI toolkit: standard output and error shown in
@@ -122,7 +122,7 @@ public class ConsoleIO implements KeyboardReader {
 	public void setConsole(Console c) {
 		if( c != null && c != console ) {
 			console = c;
-			c.registerHandler(new ShellContext(c), new Signal("INT"), "exit");
+			c.registerHandler(new ShellContext(c), Sig.of("INT"), "exit");
 		}
 	}
 
