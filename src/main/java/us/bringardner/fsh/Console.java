@@ -41,6 +41,7 @@ import us.bringardner.fsh.job.ProcessSignals;
 import us.bringardner.fsh.signal.ExitException;
 import us.bringardner.fsh.signal.FshException;
 import us.bringardner.fsh.signal.LoopControlException;
+import us.bringardner.parley.core.BuildInfo;
 import us.bringardner.parley.files.FileSource;
 import us.bringardner.parley.files.FileSourceFactory;
 import us.bringardner.parley.files.IRandomAccessStream;
@@ -1510,6 +1511,10 @@ delimiter
 		}
 		if( inv.help || inv.version ) {
 			stdOut.println("fsh, version "+VERSION);
+			if( inv.version ) {
+				// the commit and build time of fsh, then of every Parley jar in it
+				stdOut.println(BuildInfo.versionReport("parley-fsh"));
+			}
 			if( inv.help ) {
 				stdOut.println(Invocation.USAGE);
 			}
