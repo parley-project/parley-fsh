@@ -1724,6 +1724,7 @@ $
 			ret.functionStack.push(inv.copy());
 		}
 		ret.callFrames.addAll(callFrames);
+		ret.sourceFrames.addAll(sourceFrames);
 		ret.sourceFiles.addAll(sourceFiles);
 		if( !commandStack.isEmpty()) {
 			Map<String,Object> l = (Map<String, Object>) commandStack.peek().get(LOCAL_VARIABLES);
@@ -2037,6 +2038,70 @@ $
 	 * BASH_SOURCE (the file the function was defined in), BASH_LINENO (the line it was called from)}.
 	 */
 	public final List<String[]> callFrames = new ArrayList<>();
+	// the callFrames entries that are sourced files (the others are function calls)
+	private final java.util.Set<String[]> sourceFrames = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+	/**
+	 * What one frame of the call stack holds, as a debugger looks at it: the function call's own
+	 * local variables and its arguments ($1, $2 ...). A sourced file's frame has neither. A copy: it
+	 * doesn't change when the script goes on.
+	 */
+	public static final class FrameVariables {
+		/** the call's own local variables (a local that was unset is not in it) */
+		public final Map<String,Object> locals;
+		/** the call's arguments, $1 first (not $0, the function's name) */
+		public final List<Object> arguments;
+		/** true for a function call, false for a sourced file */
+		public final boolean function;
+
+		public FrameVariables(Map<String,Object> locals, List<Object> arguments, boolean function) {
+			this.locals = java.util.Collections.unmodifiableMap(locals);
+			this.arguments = java.util.Collections.unmodifiableList(arguments);
+			this.function = function;
+		}
+	}
+
+	/**
+	 * The variables of each frame of the call stack, one for each entry of callFrames and in the
+	 * same order (outermost first). The commands run by ${ list; } have their locals in the
+	 * function call they run in. A function's locals are its own: the same name may be a
+	 * different variable in each call, which the merged view of getVariables() can't show.
+	 * Meant for debuggers: call it while the script is stopped.
+	 */
+	public List<FrameVariables> getFrameVariables() {
+		List<FrameVariables> calls = new ArrayList<>();
+		Map<String,Object> locals = null;
+		List<Object> arguments = null;
+		for(FunctionInvocation inv : functionStack) {
+			if( inv.function != null ) {
+				if( locals != null ) {
+					calls.add(new FrameVariables(locals, arguments, true));
+				}
+				locals = new TreeMap<>();
+				arguments = new ArrayList<>(inv.args.size() > 1 ? inv.args.subList(1, inv.args.size()) : List.of());
+			}
+			if( locals != null ) {
+				for(Map.Entry<String,Object> e : inv.local.entrySet()) {
+					if( e.getValue() != UNSET_LOCAL ) {
+						locals.put(e.getKey(), e.getValue());
+					}
+				}
+			}
+		}
+		if( locals != null ) {
+			calls.add(new FrameVariables(locals, arguments, true));
+		}
+		List<FrameVariables> ret = new ArrayList<>();
+		int next = 0;
+		for(String[] frame : callFrames) {
+			if( sourceFrames.contains(frame) || next >= calls.size() ) {
+				ret.add(new FrameVariables(new TreeMap<>(), new ArrayList<>(), false));
+			} else {
+				ret.add(calls.get(next++));
+			}
+		}
+		return ret;
+	}
 
 	/** the file the commands running were read from: the innermost sourced file, else $0 */
 	public String currentSourceFile() {
@@ -2046,13 +2111,15 @@ $
 	/** source file: a frame for it (FUNCNAME source) */
 	public void enterSource(String path) {
 		sourceFiles.addLast(path);
-		callFrames.add(new String[] {"source", path, ""+lineNumber()});
+		String[] frame = new String[] {"source", path, ""+lineNumber()};
+		callFrames.add(frame);
+		sourceFrames.add(frame);
 	}
 
 	public void exitSource() {
 		sourceFiles.pollLast();
 		if( !callFrames.isEmpty()) {
-			callFrames.remove(callFrames.size()-1);
+			sourceFrames.remove(callFrames.remove(callFrames.size()-1));
 		}
 	}
 
@@ -2581,6 +2648,19 @@ $
 
 	// only for debugging
 	public Map<String,Object> getVariables() {
+		return variables(true);
+	}
+
+	/**
+	 * The variables outside every function: getVariables() without the running functions' locals,
+	 * and with the script's own $1, $2 ... Meant for debuggers, to show the variables of the
+	 * script's own frame while a function runs.
+	 */
+	public Map<String,Object> getGlobalVariables() {
+		return variables(false);
+	}
+
+	private Map<String,Object> variables(boolean functionLocals) {
 		Map<String,Object> ret = new TreeMap<>();
 		// (a pipe stage's own changes to the environment included)
 		ret.putAll(getEnvironmentVariables());
@@ -2617,7 +2697,7 @@ $
 		// function's local wins, and a local that was unset hides the variable outside. (They
 		// were left out, so set, declare -p, ${!prefix*}, completion and debuggers didn't see them
 		// and showed the outer values.)
-		if( !functionStack.isEmpty()) {
+		if( functionLocals && !functionStack.isEmpty()) {
 			java.util.Set<String> locals = new java.util.TreeSet<>();
 			for(FunctionInvocation inv : functionStack) {
 				locals.addAll(inv.local.keySet());
@@ -2636,7 +2716,7 @@ $
 		Object zero = topPositional().get(0);
 		ret.put("$0", zero);
 
-		if( functionStack.size()>0) {
+		if( functionLocals && functionStack.size()>0) {
 			FunctionInvocation inv = functionStack.peek();
 			for(int idx=1,sz=inv.args.size(); idx<sz; idx++ ) {
 				Object val = inv.args.get(idx) ;
