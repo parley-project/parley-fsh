@@ -2,6 +2,12 @@
 
 ## 2.0.0 (unreleased)
 
+### Removed (2026-12-05: Loupe retired)
+
+- `fsh --wait-for-debugger` and the `us.bringardner.fsh.spi.DebuggerProvider` plugin interface are gone. They existed
+  only for fsh-loupe, and Loupe is retired in favour of the Debug Adapter Protocol (`fshdb --listen`, parley-fsh-dap).
+  `--wait-for-debugger` is now an invalid option, as any option fsh does not know.
+
 ### Changed (2026-12-01: inherits parley-parent)
 
 - The pom inherits parley-parent (the groupId stays `us.bringardner`), so the license, developer, scm and the
