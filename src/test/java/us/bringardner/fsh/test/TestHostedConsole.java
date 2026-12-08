@@ -138,12 +138,13 @@ public class TestHostedConsole {
 
 	@Test
 	public void commandsThatActOnTheServerAreNotThere() {
-		for(String cmd : new String[] {"kill -9 1", "exec ls", "ulimit -a", "umask", "enable -n ls", "suspend", "bind -l", "edit /x",
+		for(String cmd : new String[] {"kill -9 1", "exec ls", "ulimit -a", "umask", "enable -n ls", "suspend", "bind -l",
 				"cred", "hostname", "whoami", "uname"}) {
 			assertEquals(127, run(cmd), cmd + " is a command here");
 			assertEquals("", out().trim(), cmd);
 		}
-		// (the ordinary ones are)
+		// (the ordinary ones are, and so is edit: an editor runs on the session's own terminal)
+		assertNotEquals(127, run("edit --list"));
 		assertEquals(0, run("echo ok"));
 		assertEquals("ok", out().trim());
 	}
