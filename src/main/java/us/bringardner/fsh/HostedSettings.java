@@ -43,12 +43,19 @@ public final class HostedSettings {
 	private final Map<String, String> environment;
 	private final Set<String> disabledCommands;
 	private final Set<String> blockedFactories;
+	private final Map<String, FileSource> mounts;
 
 	private HostedSettings(Builder b) {
 		this.root = b.root;
 		this.environment = Collections.unmodifiableMap(new LinkedHashMap<>(b.environment));
 		this.disabledCommands = Collections.unmodifiableSet(new LinkedHashSet<>(b.disabledCommands));
 		this.blockedFactories = Collections.unmodifiableSet(new LinkedHashSet<>(b.blockedFactories));
+		this.mounts = Collections.unmodifiableMap(new LinkedHashMap<>(b.mounts));
+	}
+
+	/** folders connected under / when the shell starts (name: a folder at /name), e.g. a server folder the user may reach */
+	public Map<String, FileSource> mounts() {
+		return mounts;
 	}
 
 	/** where the shell starts: its /, or null for a new in-memory file system */
@@ -93,6 +100,7 @@ public final class HostedSettings {
 		private final Map<String, String> environment = new LinkedHashMap<>();
 		private final Set<String> disabledCommands = new LinkedHashSet<>(DEFAULT_DISABLED);
 		private final Set<String> blockedFactories = new LinkedHashSet<>(DEFAULT_BLOCKED_FACTORIES);
+		private final Map<String, FileSource> mounts = new LinkedHashMap<>();
 
 		private Builder() {
 		}
@@ -100,6 +108,15 @@ public final class HostedSettings {
 		/** the folder the shell has as /: it and everything under it is all the shell starts with */
 		public Builder root(FileSource root) {
 			this.root = root;
+			return this;
+		}
+
+		/** dir is connected at /name when the shell starts (name: one name, not a path) */
+		public Builder mount(String name, FileSource dir) {
+			if( name == null || name.isEmpty() || name.indexOf('/') >= 0 || name.equals(".") || name.equals("..") ) {
+				throw new IllegalArgumentException("A mount is named by one name: "+name);
+			}
+			mounts.put(name, dir);
 			return this;
 		}
 

@@ -176,6 +176,11 @@ public class Console extends SignalEnabledThread {
 		variables.remove(PATH);
 		variables.remove(VARIABLE_HISTFILE);
 		tree = new VirtualFileSourceFactory(root);
+		for(Map.Entry<String, FileSource> m : settings.mounts().entrySet()) {
+			if( !tree.connectAt("/"+m.getKey(), m.getValue()) ) {
+				throw new IOException("Can't connect "+m.getValue()+" at /"+m.getKey());
+			}
+		}
 		String home = settings.environment().getOrDefault("HOME", "/");
 		environmentVariables.putIfAbsent("HOME", home);
 		FileSource start = tree.createFileSource(home);
