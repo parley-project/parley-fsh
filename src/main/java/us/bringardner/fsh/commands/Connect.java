@@ -8,6 +8,7 @@ import java.util.Properties;
 
 import us.bringardner.parley.files.FileSource;
 import us.bringardner.parley.files.FileSourceFactory;
+import us.bringardner.parley.files.browse.SavedConnections.Saved;
 import us.bringardner.fsh.ShellCommand;
 import us.bringardner.fsh.ShellContext;
 
@@ -111,7 +112,7 @@ public class Connect extends ShellCommand{
 		String head = args.isEmpty() ? null : args.get(0);
 		if( head != null && !head.startsWith("-f=") && !isSetting(head) && !isPath(head)) {
 			// (a saved connection can't have the id of a file system as its name, so there's no doubt which is meant)
-			SavedConnections.Saved s = FileSourceFactory.getFileSourceFactory(head) != null ? null : SavedConnections.find(ctx, head);
+			Saved s = FileSourceFactory.getFileSourceFactory(head) != null ? null : SavedConnections.find(ctx, head);
 			if( s != null ) {
 				// connect NAME [settings] [PATH]
 				args.remove(0);
@@ -138,7 +139,7 @@ public class Connect extends ShellCommand{
 			at = null;
 			for(String arg : args) {
 				if( arg.startsWith("-f=")) {
-					SavedConnections.Saved s = readSettingsFile(ctx, arg.substring(3).trim());
+					Saved s = readSettingsFile(ctx, arg.substring(3).trim());
 					fid = s.factory;
 					if( s.path != null ) {
 						savedPath = s.path;
@@ -286,11 +287,11 @@ public class Connect extends ShellCommand{
 	}
 
 	/** The settings file named by -f FILE, read for the file system and path it says. */
-	private SavedConnections.Saved readSettingsFile(ShellContext ctx, String fileName) throws IOException {
+	private Saved readSettingsFile(ShellContext ctx, String fileName) throws IOException {
 		Properties all = loadSettingsFile(ctx, fileName);
 		String factory = all.getProperty(SavedConnections.FACTORY_KEY);
 		String path = all.getProperty(SavedConnections.PATH_KEY);
-		return new SavedConnections.Saved(fileName, factory == null || factory.isBlank() ? null : factory.trim(),
+		return new Saved(fileName, factory == null || factory.isBlank() ? null : factory.trim(),
 				path == null || path.isBlank() ? null : path.trim(), SavedConnections.settingsOf(all));
 	}
 
