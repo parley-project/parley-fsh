@@ -132,7 +132,7 @@ public class Edit extends ShellCommand {
 			// (an editor with an argument list, vi's :n, gets them all at once)
 			List<EditRequest> requests = new ArrayList<>();
 			for(int i = 0; i < files.size(); i++) {
-				requests.add(new EditRequest(files.get(i), names.get(i)));
+				requests.add(new EditRequest(files.get(i), names.get(i), ctx.console.getTerminal()));
 			}
 			ctx.stdout.flush();
 			ctx.stderr.flush();
@@ -161,7 +161,7 @@ public class Edit extends ShellCommand {
 			try {
 				// (the editor saves the file itself, and there is no falling back to another editor
 				// once it has started: what it did is shown, and the file is as it left it)
-				return use.edit(ctx, new EditRequest(file, name));
+				return use.edit(ctx, new EditRequest(file, name, ctx.console.getTerminal()));
 			} catch (IOException e) {
 				ctx.error(NAME+": "+name+": "+e.getMessage());
 				return 1;

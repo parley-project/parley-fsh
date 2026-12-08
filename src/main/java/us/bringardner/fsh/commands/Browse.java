@@ -162,7 +162,7 @@ public class Browse extends ShellCommand {
 		}
 		ctx.stdout.flush();
 		ctx.stderr.flush();
-		FileSource end = use.browse(ctx, new BrowseRequest(left, right, onePane, connections(ctx)));
+		FileSource end = use.browse(ctx, new BrowseRequest(left, right, onePane, connections(ctx), ctx.console.getTerminal()));
 		if( cd && end != null ) {
 			FileSource dir = ctx.console.createFileSource(end.getAbsolutePath());
 			if( dir.isDirectory() && dir.getFileSourceFactory().isSameFileSystem(end.getFileSourceFactory())) {

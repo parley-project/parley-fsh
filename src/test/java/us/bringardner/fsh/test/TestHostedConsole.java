@@ -138,7 +138,7 @@ public class TestHostedConsole {
 
 	@Test
 	public void commandsThatActOnTheServerAreNotThere() {
-		for(String cmd : new String[] {"kill -9 1", "exec ls", "ulimit -a", "umask", "enable -n ls", "suspend", "bind -l", "edit /x", "browse", "view /x",
+		for(String cmd : new String[] {"kill -9 1", "exec ls", "ulimit -a", "umask", "enable -n ls", "suspend", "bind -l", "edit /x",
 				"cred", "hostname", "whoami", "uname"}) {
 			assertEquals(127, run(cmd), cmd + " is a command here");
 			assertEquals("", out().trim(), cmd);
@@ -220,5 +220,14 @@ public class TestHostedConsole {
 		other.setStdIn(new ByteArrayInputStream(new byte[0]));
 		assertEquals(0, other.executeScript("ls /"));
 		assertEquals("", o.toString(StandardCharsets.UTF_8).trim(), "another person's shell sees nothing of mine");
+	}
+
+	@Test
+	public void browseAndViewNeedATerminalOfTheSession() throws Exception {
+		// (a hosted shell with no terminal of its own can't run them, and never takes the server's)
+		assertEquals(1, run("browse"));
+		assertTrue(err().contains("no browser can run here"), err());
+		assertEquals(0, run("echo x > /f.txt"), err());
+		assertEquals(0, run("view /f.txt"), err());
 	}
 }

@@ -43,6 +43,10 @@ public interface BrowserProvider {
 
 	/** the command's output is fsh's own, and that is a terminal fsh can work */
 	static boolean onTerminal(ShellContext ctx) {
+		if( ctx.console.getTerminal() != null ) {
+			// a session with a terminal of its own (ssh, the web): the command's output is the session's, not redirected
+			return ctx.stdout == ctx.console.getStdOut();
+		}
 		return ctx.stdout == System.out && NativeKeyboard.isAvailible() && NativeKeyboard.terminal();
 	}
 

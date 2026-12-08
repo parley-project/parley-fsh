@@ -45,7 +45,8 @@ final class FshTerminal {
 	static Terminal terminal(ShellContext ctx) throws IOException {
 		ctx.stdout.flush();
 		ctx.stderr.flush();
-		return new NativeTerminal(false);
+		Terminal own = ctx.console.getTerminal();
+		return own != null ? own : new NativeTerminal(false);
 	}
 
 	/** the shell's connections, as the browser takes them (null if none) */

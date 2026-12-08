@@ -3476,6 +3476,12 @@ delimiter
 
 	KeyboardReader keyboardReader;
 
+	/** the terminal a full-screen command runs on when the keyboard brings its own (a remote or web session), else null */
+	public us.bringardner.parley.term.tty.Terminal getTerminal() {
+		KeyboardReader kb = keyboardReader;
+		return kb == null ? null : kb.getTerminal();
+	}
+
 	/**
 	 * Use this keyboard instead of the one Console picks itself (a Swing window, or the
 	 * native terminal when headless), e.g. a remote terminal such as an SSH session. Set it

@@ -1,6 +1,7 @@
 package us.bringardner.fsh.spi;
 
 import us.bringardner.parley.files.FileSource;
+import us.bringardner.parley.term.tty.Terminal;
 
 /** What browse asks a {@link BrowserProvider} to show. */
 public final class BrowseRequest {
@@ -18,10 +19,18 @@ public final class BrowseRequest {
 		this(left, right, onePane, null);
 	}
 
+	/** the terminal to run on when the session has one of its own (a remote or web session), else null: the shell's */
+	public final Terminal terminal;
+
 	public BrowseRequest(FileSource left, FileSource right, boolean onePane, ShellConnections connections) {
+		this(left, right, onePane, connections, null);
+	}
+
+	public BrowseRequest(FileSource left, FileSource right, boolean onePane, ShellConnections connections, Terminal terminal) {
 		this.left = left;
 		this.right = right;
 		this.onePane = onePane;
 		this.connections = connections;
+		this.terminal = terminal;
 	}
 }

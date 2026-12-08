@@ -28,12 +28,12 @@ public final class HostedSettings {
 
 	/**
 	 * Commands a hosted shell does not have by default: they act on the server's own processes or
-	 * terminal (kill, exec, ulimit, umask, enable, suspend, bind), start the system's editors and
-	 * file browsers, which take the real terminal (edit, browse, view), or use the server's own
+	 * terminal (kill, exec, ulimit, umask, enable, suspend, bind), start the system's editors (edit: the editor plugins take the real
+	 * terminal; browse and view run on the session's terminal when the keyboard has one), or use the server's own
 	 * keychain (cred).
 	 */
 	public static final Set<String> DEFAULT_DISABLED = Collections.unmodifiableSet(new LinkedHashSet<>(java.util.List.of(
-			"kill", "exec", "ulimit", "umask", "enable", "suspend", "bind", "edit", "browse", "view",
+			"kill", "exec", "ulimit", "umask", "enable", "suspend", "bind", "edit",
 			"fshterminal", "terminalbrowser", "cred", "hostname", "whoami", "uname")));
 
 	/** the file systems a hosted shell can't connect: the server's own disk */

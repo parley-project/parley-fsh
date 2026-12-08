@@ -58,6 +58,14 @@ public interface KeyboardReader {
 	public PrintStream getStdOut();
 
 	public InputStream getStdIn();
+
+	/**
+	 * The terminal full-screen commands (browse, view, an editor) run on, for a keyboard that is
+	 * not fsh's own terminal: a remote session, a web page. null: the shell's own terminal, if it has one.
+	 */
+	default us.bringardner.parley.term.tty.Terminal getTerminal() {
+		return null;
+	}
 	
 
 }

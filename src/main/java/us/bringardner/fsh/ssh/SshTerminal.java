@@ -35,6 +35,7 @@ public class SshTerminal implements KeyboardReader {
 	private final PrintStream out;
 	private final PrintStream err;
 	private final boolean pty;
+	private final SessionTerminal screen;
 	private volatile String prompt = "";
 	private volatile String editText;
 	// A CR ended the last line: a LF right after it belongs to it
@@ -51,6 +52,19 @@ public class SshTerminal implements KeyboardReader {
 		this.pty = pty;
 		this.out = new PrintStream(pty ? new CrLf(out) : out, true, StandardCharsets.UTF_8);
 		this.err = new PrintStream(pty ? new CrLf(err) : err, true, StandardCharsets.UTF_8);
+		// (a full-screen program writes its own cursor moves: no \n to \r\n)
+		this.screen = pty ? new SessionTerminal(in, out) : null;
+	}
+
+	/** with a pseudo terminal, the terminal browse, view and editors run on */
+	@Override
+	public us.bringardner.parley.term.tty.Terminal getTerminal() {
+		return screen;
+	}
+
+	/** the session's terminal, or null without a pseudo terminal */
+	public SessionTerminal getSessionTerminal() {
+		return screen;
 	}
 
 	@Override
