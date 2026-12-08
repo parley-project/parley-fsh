@@ -14,7 +14,11 @@ import us.bringardner.fsh.ShellContext;
 public class Connect extends ShellCommand{
 	static String name = "connect";
 	static String help = "connect FACTORY [-f FILE] [name=value ...] [-] PATH\n"
+			+ "\tconnect NAME [-f FILE] [name=value ...] [-] [PATH]\n"
+			+ "\tconnect -f FILE [name=value ...] [-] [PATH]\n"
 			+ "\tconnect -l | --list [FACTORY]\n"
+			+ "\tconnect -s | -save [/WHERE NAME [-f FILE]]\n"
+			+ "\tconnect -s | -save -r | -remove NAME\n"
 			+ "\tConnect to a file system at PATH (a path such as /prod), where fsh's file\n"
 			+ "\tbuiltins (ls, cp, mv, rm, find, ...) can use it. FACTORY is the file system's id, such as memory,\n"
 			+ "\tsftp, ftp or jdbc (jdbc when fsh is built with it).\n"
@@ -30,9 +34,20 @@ public class Connect extends ShellCommand{
 			+ "\t-l, --list FACTORY         show the settings FACTORY connects with, as name=value lines\n"
 			+ "\t                           (a connected file system shows its current values; a secret\n"
 			+ "\t                           shows as <hidden> when it has a value)\n"
+			+ "\tSaved connections:\n"
+			+ "\t-s, -save /WHERE NAME      save the connection that is at /WHERE as NAME. Then connect NAME\n"
+			+ "\t                           connects it again; settings and a PATH typed after NAME replace the saved ones.\n"
+			+ "\t                           A secret given as a value is asked about: ref keeps it in the keychain,\n"
+			+ "\t                           prompt asks for it each time; it is never written to the file.\n"
+			+ "\t-s, -save /WHERE NAME -f FILE   write it to FILE instead (connect -f FILE connects it)\n"
+			+ "\t-s, -save                  list the saved connections: NAME -> FILE SYSTEM PATH\n"
+			+ "\t-s, -save -r, -remove NAME remove a saved connection\n"
+			+ "\tThey are saved in ~/.parley/fsh/connections, or in the folder the variable FSH_CONNECTIONS\n"
+			+ "\t(or the Java property parley.fsh.connections.path) names.\n"
 			+ "\tExamples:\n"
 			+ "\tconnect memory /mem\n"
 			+ "\tconnect sftp host=example.com user=deploy password=@keychain:parley/sftp/deploy@example.com /prod\n"
+			+ "\tconnect -save /prod prod        then: connect prod\n"
 			+ "\tconnect ftp -f ~/.parley/ftp.properties /ftp";
 
 
@@ -54,6 +69,9 @@ public class Connect extends ShellCommand{
 				}
 				ctx.stderr.println("usage: connect -l | --list [FACTORY]");
 				return 2;
+			}
+			if( first.equals("-s") || first.equals("-save")) {
+				return save(ctx);
 			}
 		}
 		boolean readStdin = false;
@@ -82,16 +100,71 @@ public class Connect extends ShellCommand{
 			}
 			return 0;
 		}
-		if( args.size() < 2 ) {
-			ctx.stderr.println("usage: "+help.split("\n", 2)[0]);
-			return 2;
-		}
 
-		String fid = args.remove(0);
-		String at = args.remove(args.size()-1).trim();
-		if( !at.startsWith("/") && !us.bringardner.parley.files.tree.VirtualFileSourceFactory.isDrivePath(at) || at.equals("/")) {
-			ctx.stderr.println(name+": PATH must be a path such as /prod (or C:/prod on Windows), not '"+at+"'");
-			return 2;
+		// What is connected, and where: the file system and the path come from the command
+		// (connect FACTORY ... PATH), from a saved connection (connect NAME ...) or from a
+		// file (connect -f FILE ...); the settings then follow in order, the later replacing the earlier.
+		String fid;
+		String at;
+		Properties saved = new Properties();
+		String savedPath = null;
+		String head = args.isEmpty() ? null : args.get(0);
+		if( head != null && !head.startsWith("-f=") && !isSetting(head) && !isPath(head)) {
+			// (a saved connection can't have the id of a file system as its name, so there's no doubt which is meant)
+			SavedConnections.Saved s = FileSourceFactory.getFileSourceFactory(head) != null ? null : SavedConnections.find(ctx, head);
+			if( s != null ) {
+				// connect NAME [settings] [PATH]
+				args.remove(0);
+				fid = s.factory;
+				saved = s.settings;
+				savedPath = s.path;
+				at = null;
+			} else {
+				// connect FACTORY [settings] PATH
+				if( args.size() < 2 ) {
+					ctx.stderr.println("usage: "+help.split("\n", 2)[0]);
+					return 2;
+				}
+				fid = args.remove(0);
+				at = args.remove(args.size()-1).trim();
+				if( !isPathOrBad(at)) {
+					ctx.stderr.println(name+": PATH must be a path such as /prod (or C:/prod on Windows), not '"+at+"'");
+					return 2;
+				}
+			}
+		} else {
+			// connect -f FILE ...: the file says which file system
+			fid = null;
+			at = null;
+			for(String arg : args) {
+				if( arg.startsWith("-f=")) {
+					SavedConnections.Saved s = readSettingsFile(ctx, arg.substring(3).trim());
+					fid = s.factory;
+					if( s.path != null ) {
+						savedPath = s.path;
+					}
+				}
+			}
+			if( fid == null ) {
+				ctx.stderr.println("usage: "+help.split("\n", 2)[0]);
+				return 2;
+			}
+		}
+		if( at == null ) {
+			// a path typed last replaces the one that was saved
+			if( !args.isEmpty() && isPath(args.get(args.size()-1))) {
+				at = args.remove(args.size()-1).trim();
+			} else {
+				at = savedPath;
+			}
+			if( at == null ) {
+				ctx.stderr.println(name+": there is no PATH to connect at: type one, such as /prod");
+				return 2;
+			}
+			if( !isPathOrBad(at)) {
+				ctx.stderr.println(name+": PATH must be a path such as /prod (or C:/prod on Windows), not '"+at+"'");
+				return 2;
+			}
 		}
 		FileSourceFactory factory = FileSourceFactory.getFileSourceFactory(fid);
 		if( factory == null ) {
@@ -108,6 +181,7 @@ public class Connect extends ShellCommand{
 			ctx.stderr.println(name+": "+fid+" has no connection settings, so it can't be connected");
 			return 1;
 		}
+		props.putAll(saved);
 		for(String arg : args) {
 			processArg(ctx, arg, props);
 		}
@@ -145,6 +219,102 @@ public class Connect extends ShellCommand{
 		}
 		ctx.stdout.println(factory.getTypeId()+" connected as "+at);
 		return 0;
+	}
+
+	/** name=value: a setting (a path never starts with a name and an '='). */
+	private static boolean isSetting(String arg) {
+		return arg.indexOf('=') > 0 && arg.charAt(0) != '/';
+	}
+
+	/** A path such as /prod, or C:/prod on Windows (not checked beyond that). */
+	private static boolean isPath(String arg) {
+		return !isSetting(arg) && !arg.startsWith("-f=") && (arg.startsWith("/") || us.bringardner.parley.files.tree.VirtualFileSourceFactory.isDrivePath(arg));
+	}
+
+	/** False for what can't be connected at: not a path, or the root. */
+	private static boolean isPathOrBad(String at) {
+		return (at.startsWith("/") || us.bringardner.parley.files.tree.VirtualFileSourceFactory.isDrivePath(at)) && !at.equals("/");
+	}
+
+	/**
+	 * connect -save [/WHERE NAME [-f FILE]] and connect -save -remove NAME (-s and -r too): the
+	 * saved connections.
+	 */
+	private int save(ShellContext ctx) throws IOException {
+		List<String> rest = new ArrayList<>();
+		String file = null;
+		for(int idx = 1; idx < this.args.length; idx++) {
+			String arg = ""+this.args[idx].getValue(ctx);
+			if( arg.equals("-f")) {
+				if( idx+1 >= this.args.length ) {
+					ctx.stderr.println(name+": -f needs a file to save the connection in");
+					return 2;
+				}
+				file = ""+this.args[++idx].getValue(ctx);
+			} else if( arg.startsWith("-f=")) {
+				file = arg.substring(3);
+			} else if( arg.startsWith("-f") && arg.length() > 2 ) {
+				file = arg.substring(2);
+			} else {
+				rest.add(arg);
+			}
+		}
+		if( rest.isEmpty() && file == null ) {
+			return SavedConnections.list(ctx, name);
+		}
+		if( !rest.isEmpty() && (rest.get(0).equals("-r") || rest.get(0).equals("-remove"))) {
+			if( rest.size() != 2 || file != null ) {
+				ctx.stderr.println("usage: connect -s | -save -r | -remove NAME");
+				return 2;
+			}
+			return SavedConnections.remove(ctx, name, rest.get(1));
+		}
+		if( rest.size() != 2 ) {
+			ctx.stderr.println("usage: connect -s | -save /WHERE NAME [-f FILE]");
+			return 2;
+		}
+		FileSource target = null;
+		if( file != null ) {
+			List<FileSource> files = getFiles(ctx, file.trim());
+			if( files == null || files.size() != 1 ) {
+				ctx.stderr.println(name+": -f needs one file to save the connection in: "+file);
+				return 2;
+			}
+			target = files.get(0);
+		}
+		return SavedConnections.save(ctx, name, rest.get(0), rest.get(1), target);
+	}
+
+	/** The settings file named by -f FILE, read for the file system and path it says. */
+	private SavedConnections.Saved readSettingsFile(ShellContext ctx, String fileName) throws IOException {
+		Properties all = loadSettingsFile(ctx, fileName);
+		String factory = all.getProperty(SavedConnections.FACTORY_KEY);
+		String path = all.getProperty(SavedConnections.PATH_KEY);
+		return new SavedConnections.Saved(fileName, factory == null || factory.isBlank() ? null : factory.trim(),
+				path == null || path.isBlank() ? null : path.trim(), SavedConnections.settingsOf(all));
+	}
+
+	private Properties loadSettingsFile(ShellContext ctx, String fileName) throws IOException {
+		List<FileSource> files = getFiles(ctx, fileName);
+		if( files==null || files.size() == 0 ) {
+			throw new IOException("No property file after evaluating "+fileName);
+		}
+		if( files.size() > 1 ) {
+			throw new IOException("Too many property files after evaluating  "+fileName);
+		}
+
+		FileSource file = files.remove(0);
+		if( !file.exists() || file.length() <=0 ) {
+			throw new IOException("can't load settings: "+file+" doesn't exist or is empty");
+		}
+		Properties ret = new Properties();
+		InputStream pin = file.getInputStream();
+		try {
+			ret.load(pin);
+		} finally {
+			pin.close();
+		}
+		return ret;
 	}
 
 	/** The id of every registered FileSourceFactory, one per line. */
@@ -185,24 +355,8 @@ public class Connect extends ShellCommand{
 	private void processArg(ShellContext ctx,String arg, Properties props) throws IOException {
 		if( arg.startsWith("-f=")) {
 			String fileName=arg.substring(3).trim();
-			List<FileSource> files = getFiles(ctx, fileName);
-			if( files==null || files.size() == 0 ) {
-				throw new IOException("No property file after evaluating "+fileName);
-			}
-			if( files.size() > 1 ) {
-				throw new IOException("Too many property files after evaluating  "+fileName);
-			}
-
-			FileSource file = files.remove(0);
-			if( !file.exists() || file.length() <=0 ) {
-				throw new IOException("can't load settings: "+file+" doesn't exist or is empty");
-			}
-			InputStream pin = file.getInputStream();
-			try {
-				props.load(pin);
-			} finally {
-				pin.close();
-			}			
+			// (the file system and the path a saved file names are not settings)
+			props.putAll(SavedConnections.settingsOf(loadSettingsFile(ctx, fileName)));
 		} else {
 			// limit 2: a value (a generated password, a JDBC url) may itself contain '='
 			String  [] parts=arg.split("=",2);

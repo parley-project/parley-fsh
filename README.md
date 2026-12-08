@@ -32,7 +32,7 @@ you build**, using the library the same way your own application would. It was c
   show how closely.
 - **A shell over any file system.** `connect` connects a `FileSource` (FTP, SFTP, a database,
   memory) at a path, and `disconnect` removes it and closes the connection. fsh's own file builtins (`ls`, `cp`, `mv`,
-  `rm`, `mkdir`, `touch`, `ln`, `find`, `wc`) work on every connected file system.
+  `rm`, `mkdir`, `touch`, `ln`, `find`, `wc`) work on every connected file system. `connect -save /where prod` saves a connection by name and `connect prod` connects it again.
 - **The same commands on every system.** fsh has its own versions of 56 programs most systems
   have (`cat`, `grep`, `sed`, `sort`, `tar`, `curl`, `wget`, `sha256sum` and the rest, listed under
   [Utilities in COMMANDS.md](COMMANDS.md#utilities)). Where the system has no such program (all of

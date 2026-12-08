@@ -22,7 +22,11 @@ connect FACTORY [-f FILE] [name=value ...] [-] PATH
 ```
 
 ```text
+connect NAME [-f FILE] [name=value ...] [-] [PATH]
+connect -f FILE [name=value ...] [-] [PATH]
 connect -l | --list [FACTORY]
+connect -s | -save [/WHERE NAME [-f FILE]]
+connect -s | -save -r | -remove NAME
 Connect to a file system at PATH (a path such as /prod), where fsh's file
 builtins (ls, cp, mv, rm, find, ...) can use it. FACTORY is the file system's id, such as memory,
 sftp, ftp or jdbc (jdbc when fsh is built with it).
@@ -38,9 +42,20 @@ With no arguments it lists the shell's connections: PATH -> FILE SYSTEM.
 -l, --list FACTORY         show the settings FACTORY connects with, as name=value lines
 (a connected file system shows its current values; a secret
 shows as <hidden> when it has a value)
+Saved connections:
+-s, -save /WHERE NAME      save the connection that is at /WHERE as NAME. Then connect NAME
+connects it again; settings and a PATH typed after NAME replace the saved ones.
+A secret given as a value is asked about: ref keeps it in the keychain,
+prompt asks for it each time; it is never written to the file.
+-s, -save /WHERE NAME -f FILE   write it to FILE instead (connect -f FILE connects it)
+-s, -save                  list the saved connections: NAME -> FILE SYSTEM PATH
+-s, -save -r, -remove NAME remove a saved connection
+They are saved in ~/.parley/fsh/connections, or in the folder the variable FSH_CONNECTIONS
+(or the Java property parley.fsh.connections.path) names.
 Examples:
 connect memory /mem
 connect sftp host=example.com user=deploy password=@keychain:parley/sftp/deploy@example.com /prod
+connect -save /prod prod        then: connect prod
 connect ftp -f ~/.parley/ftp.properties /ftp
 ```
 

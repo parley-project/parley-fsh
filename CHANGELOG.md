@@ -2,6 +2,16 @@
 
 ## 2.0.0 (unreleased)
 
+### Added (2026-12-08: saved connections)
+
+- `connect -save /where NAME` (short `-s`) saves the connection mounted at /where as `NAME`, and `connect NAME
+  [name=value ...] [/where]` connects it again. A saved connection is a properties file in
+  `~/.parley/fsh/connections/` (move the folder with `FSH_CONNECTIONS` or `-Dparley.fsh.connections.path`).
+- A secret is never saved as a value: you are asked to save it as a keychain reference or to prompt each time.
+  With no one to ask, or no keychain that can store it, nothing is saved.
+- `connect -save` lists the saved connections; `connect -save -remove NAME` (`-s -r NAME`) removes one.
+  `connect -save /where NAME -f FILE` saves to FILE only, and `connect -f FILE` alone reads the file system and path from it.
+
 ### Removed (2026-12-05: Loupe retired)
 
 - `fsh --wait-for-debugger` and the `us.bringardner.fsh.spi.DebuggerProvider` plugin interface are gone. They existed
