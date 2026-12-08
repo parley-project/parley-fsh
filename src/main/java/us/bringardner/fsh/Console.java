@@ -101,7 +101,8 @@ public class Console extends SignalEnabledThread {
 			return false;
 		}
 		if( UTILITIES.contains(key)) {
-			return systemLacks(key) || enabledUtilities.contains(key) || Boolean.TRUE.equals(getShellOptions().get(FSHUTILS));
+			// (a hosted shell has no programs of a system: the utilities are always fsh's own)
+			return hosted != null || systemLacks(key) || enabledUtilities.contains(key) || Boolean.TRUE.equals(getShellOptions().get(FSHUTILS));
 		}
 		return true;
 	}
@@ -130,7 +131,62 @@ public class Console extends SignalEnabledThread {
 			// ([ is test's other name)
 			name = BRACKET_TEST;
 		}
+		HostedSettings h = hosted;
+		if( h != null && h.disables(name)) {
+			// (a hosted shell does not have it: see HostedSettings)
+			return null;
+		}
 		return isEnabled(name) ? commands.get(name) : null;
+	}
+
+	/** set once for a hosted shell (see {@link #hosted(HostedSettings)}) */
+	private volatile HostedSettings hosted;
+
+	/** the settings of a hosted shell, or null for the shell of a system's own terminal */
+	public HostedSettings hostedSettings() {
+		return hosted;
+	}
+
+	/** true for a hosted shell: no local disk, programs or environment (see {@link HostedSettings}) */
+	public boolean isHosted() {
+		return hosted != null;
+	}
+
+	/**
+	 * A shell inside another program (a terminal in a web page) that does not reach the system it
+	 * runs on: it starts on the settings' root, has only the settings' environment, runs no
+	 * program of the system and writes no history file. Not started: give it its streams and
+	 * keyboard, then {@link #start()}.
+	 *
+	 * @since 2.0.1
+	 */
+	public static Console hosted(HostedSettings settings) throws IOException {
+		Console c = new Console();
+		c.becomeHosted(settings);
+		return c;
+	}
+
+	private void becomeHosted(HostedSettings settings) throws IOException {
+		FileSource root = settings.root() != null ? settings.root() : HostedSettings.newMemoryRoot();
+		// (before anything else the shell can run: the server's environment goes, and its variables)
+		environmentVariables.clear();
+		for(Map.Entry<String, String> e : settings.environment().entrySet()) {
+			environmentVariables.put(e.getKey(), e.getValue());
+		}
+		variables.remove(PATH);
+		variables.remove(VARIABLE_HISTFILE);
+		tree = new VirtualFileSourceFactory(root);
+		String home = settings.environment().getOrDefault("HOME", "/");
+		environmentVariables.putIfAbsent("HOME", home);
+		FileSource start = tree.createFileSource(home);
+		if( !start.exists() ) {
+			start = tree.createFileSource("/");
+		}
+		homeDir = start;
+		tree.setCurrentDirectory(start);
+		variables.put(VARIABLE_PWD, start.getAbsolutePath());
+		historyFromEnvironment = false;
+		hosted = settings;
 	}
 
 	/** $_: the last argument of the last simple command */

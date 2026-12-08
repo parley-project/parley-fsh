@@ -41,6 +41,10 @@ final class ProcessSubstitutions {
 	 * sc.afterCommand.
 	 */
 	static String start(char direction, Ast.Sequence seq, Executor ex, String text, ShellContext sc) throws IOException {
+		if( sc.console.isHosted()) {
+			// (they use files and named pipes of the system: a hosted shell has none)
+			throw new IOException("process substitution isn't available in this shell");
+		}
 		File fifo = makeFifo();
 		if( fifo == null ) {
 			return withFile(direction, seq, ex, text, sc);

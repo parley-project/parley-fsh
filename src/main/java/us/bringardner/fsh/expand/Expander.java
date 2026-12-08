@@ -669,7 +669,8 @@ public final class Expander {
 				}
 				return null;
 			}
-			if( !user.matches("[A-Za-z0-9_][A-Za-z0-9_.-]*")) {
+			if( !user.matches("[A-Za-z0-9_][A-Za-z0-9_.-]*") || sc.console.isHosted()) {
+				// (a hosted shell knows no other user: see HostedSettings)
 				return null;
 			}
 			if( user.equals(System.getProperty("user.name"))) {

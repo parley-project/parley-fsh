@@ -167,6 +167,11 @@ public class Connect extends ShellCommand{
 				return 2;
 			}
 		}
+		if( ctx.console.isHosted() && ctx.console.hostedSettings().blocks(fid)) {
+			// (the server's own disk: see HostedSettings)
+			ctx.stderr.println(name+": the file system '"+fid+"' isn't available in this shell");
+			return 1;
+		}
 		FileSourceFactory factory = FileSourceFactory.getFileSourceFactory(fid);
 		if( factory == null ) {
 			ctx.stderr.println(name+": unknown file system '"+fid+"'; the known ones are "
@@ -195,6 +200,13 @@ public class Connect extends ShellCommand{
 				}
 			}
 		}
+		if( ctx.console.isHosted()) {
+			String why = hostedProblem(props);
+			if( why != null ) {
+				ctx.stderr.println(name+": "+why);
+				return 1;
+			}
+		}
 		// a setting may name its secret by reference (password=@keychain:...); @prompt: asks on
 		// this shell's terminal
 		if( !CredentialPrompts.with(ctx, () -> factory.connect(props))) {
@@ -220,6 +232,28 @@ public class Connect extends ShellCommand{
 		}
 		ctx.stdout.println(factory.getTypeId()+" connected as "+at);
 		return 0;
+	}
+
+	/** settings that name a file or folder of the system (a key file, a trust store) */
+	private static final java.util.regex.Pattern LOCAL_SETTING = java.util.regex.Pattern.compile(
+			"(?i).*(file|knownhosts|keystore|truststore|path|dir|folder).*");
+
+	/**
+	 * Why a hosted shell can't connect with these settings, or null: they name a file of the
+	 * server, or a secret kept on it (@file:, @env:, @keychain: ...); only @prompt: is the
+	 * person's own.
+	 */
+	public static String hostedProblem(Properties props) {
+		for(String key : props.stringPropertyNames()) {
+			String value = props.getProperty(key);
+			if( value != null && value.startsWith("@") && !value.startsWith("@prompt:")) {
+				return key+": a reference to a secret of the server isn't available in this shell (type the value, or use @prompt:)";
+			}
+			if( LOCAL_SETTING.matcher(key).matches() && value != null && !value.isBlank()) {
+				return key+": files of the server aren't available in this shell";
+			}
+		}
+		return null;
 	}
 
 	/** name=value: a setting (a path never starts with a name and an '='). */

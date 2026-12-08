@@ -2,6 +2,16 @@
 
 ## 2.0.0 (unreleased)
 
+### Added (2026-12-08: hosted shell)
+
+- `Console.hosted(HostedSettings)` makes a shell for a program that shows it to a person, a terminal in a web page,
+  without the server's disk, programs or environment: it starts on an empty in-memory root (or the root it is given),
+  has only the environment it is given, runs no program of the system (fsh's own utilities, scripts and `connect`ed
+  file systems work), keeps no history file, and has no `kill`, `exec`, `ulimit`, `umask`, `enable`, `suspend`, `bind`,
+  `edit`, `browse`, `view`, `cred`, `hostname`, `whoami` or `uname`. `connect` refuses the system's own disk, settings
+  that name a file of the server and secret references other than `@prompt:`; process substitution, `~user` and the
+  completion of users and PATH programs are off. Tests: `TestHostedConsole`.
+
 ### Added (2026-12-08: saved connections)
 
 - `connect -save /where NAME` (short `-s`) saves the connection mounted at /where as `NAME`, and `connect NAME

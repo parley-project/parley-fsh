@@ -108,6 +108,12 @@ public final class Programs {
 			return 127;
 		}
 
+		if( sc.console.isHosted()) {
+			// (nothing of the system is found on a PATH: see HostedSettings)
+			sc.error(name+": command not found");
+			return 127;
+		}
+
 		List<String> cmd = new ArrayList<>();
 		cmd.add(name);
 		cmd.addAll(args);
@@ -824,6 +830,11 @@ public final class Programs {
 
 	public static int execute(List<String> cmd, ShellContext ctx) throws IOException {
 		int ret = 0;
+		if( ctx.console.isHosted() && cmd != null && !cmd.isEmpty()) {
+			// a hosted shell runs no program of the system it is on (HostedSettings)
+			ctx.error(cmd.get(0)+": programs of the system can't be run in this shell");
+			return 126;
+		}
 		if(cmd!=null && cmd.size()>0) {
 			ExternalProcess ep = new ExternalProcess(cmd, ctx);
 			ep.setName(cmd.get(0));

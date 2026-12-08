@@ -195,7 +195,7 @@ public class Completion implements LineEditor.Completer {
 			return new Result(p.start, ret);
 		}
 		if( p.value.startsWith("~") && !p.value.contains("/") && p.quote == 0 ) {
-			for(String user : users()) {
+			for(String user : sc.console.isHosted() ? Set.<String>of() : users()) {
 				if( user.startsWith(p.value.substring(1))) {
 					ret.add(new Candidate("~"+user, "~"+user, "/"));
 				}
@@ -450,6 +450,10 @@ public class Completion implements LineEditor.Completer {
 	/** pathCommands as bash's compgen -c finds them: in PATH's and each directory's order, one in two directories twice */
 	static List<String> pathCommandList(ShellContext ctx, String word) {
 		List<String> ret = new ArrayList<>();
+		if( ctx.console.isHosted()) {
+			// (the programs of the server are not this shell's)
+			return ret;
+		}
 		Object path = ctx.getVariable("PATH");
 		if( path == null ) {
 			return ret;
@@ -633,13 +637,13 @@ public class Completion implements LineEditor.Completer {
 				case "variable": names.addAll(variableNames(sc)); break;
 				case "user": {
 					// (the system's order, as bash's getpwent gives them)
-					List<String> system = systemNames("-u");
-					names.addAll(system != null ? system : users());
+					List<String> system = console.isHosted() ? null : systemNames("-u");
+					names.addAll(console.isHosted() ? List.<String>of() : system != null ? system : users());
 					break;
 				}
 				case "helptopic": names.addAll(List.of(HELP_TOPICS)); break;
 				case "group": {
-					List<String> system = systemNames("-G");
+					List<String> system = console.isHosted() ? null : systemNames("-G");
 					if( system != null ) {
 						names.addAll(system);
 					}
