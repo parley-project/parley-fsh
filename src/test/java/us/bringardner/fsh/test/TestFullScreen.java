@@ -100,7 +100,12 @@ public class TestFullScreen {
 		});
 		t.start();
 		in.type("ab");
-		waitFor(out, "typed:ab");
+		// (the screen is drawn as changes, so a and b may come in two pieces)
+		long end = System.currentTimeMillis()+5000;
+		while( !shown(out).replaceAll("\u001b\\[[0-9;?]*[A-Za-z]", "").matches("(?s).*typed:.*a.*b.*") && System.currentTimeMillis() < end ) {
+			Thread.sleep(10);
+		}
+		assertTrue(shown(out).replaceAll("\u001b\\[[0-9;?]*[A-Za-z]", "").matches("(?s).*typed:.*a.*b.*"), shown(out).replace("\u001b", "ESC"));
 		assertTrue(shown(out).contains("\u001b[?1049h"), "the alternate screen came up");
 		in.type("q");
 		t.join(5000);
