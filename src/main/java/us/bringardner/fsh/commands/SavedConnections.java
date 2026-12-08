@@ -286,6 +286,11 @@ public final class SavedConnections {
 				// (a second secret of the same connection needs its own entry)
 				CredentialRef ref = first && k.equalsIgnoreCase("password") ? base
 						: new CredentialRef(base.scheme(), base.locator()+"/"+k);
+				if( keychainHolds(ctx, ref, props.getProperty(k))
+						&& !askYesNo(ctx, "the keychain already holds a different secret as "+ref+"; replace it? [y/N] ")) {
+					ctx.stderr.println(command+": nothing was saved");
+					return 1;
+				}
 				toStore.add(new String[] {k, ref.toString(), props.getProperty(k)});
 				out.setProperty(k, ref.toString());
 			}
@@ -338,6 +343,21 @@ public final class SavedConnections {
 			return "the keychain can't store secrets";
 		}
 		return null;
+	}
+
+	/** @return true if the keychain already holds a secret as ref that is not secret (an entry that can't be read counts as none) */
+	private static boolean keychainHolds(ShellContext ctx, CredentialRef ref, String secret) {
+		char[] held = null;
+		try {
+			held = CredentialPrompts.with(ctx, () -> Credentials.resolve(ref, null));
+			return held != null && !new String(held).equals(secret);
+		} catch (Exception e) {
+			return false;
+		} finally {
+			if( held != null ) {
+				Arrays.fill(held, '\0');
+			}
+		}
 	}
 
 	private static boolean askYesNo(ShellContext ctx, String prompt) throws IOException {

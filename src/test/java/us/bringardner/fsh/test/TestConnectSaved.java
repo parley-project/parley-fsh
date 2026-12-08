@@ -351,6 +351,25 @@ public class TestConnectSaved extends AbstractConsoleTest {
 	}
 
 	@Test
+	public void aKeychainEntryIsReplacedOnlyWhenAsked() throws IOException {
+		console.isInteractive = true;
+		assertEquals(0, run("connect secretmem password=hunter2 user=tester host=h1 /smem", "").exitCode);
+		assertEquals(0, run("connect -save /smem one", "ref\n").exitCode);
+		assertEquals(0, run("connect -save /smem same", "ref\n").exitCode, "the same secret asks nothing");
+		assertEquals(0, run("disconnect /smem", "").exitCode);
+
+		assertEquals(0, run("connect secretmem password=other user=tester host=h1 /smem", "").exitCode);
+		ExecuteResult res = run("connect -save /smem two", "ref\nn\n");
+		assertEquals(1, res.exitCode);
+		assertFalse(new File(folder, "two.properties").exists());
+		assertEquals("hunter2", keychain.secrets.get("parley/secretmem/tester@h1"), "left as it was");
+
+		res = run("connect -save /smem two", "ref\ny\n");
+		assertEquals(0, res.exitCode, res.getStdErr());
+		assertEquals("other", keychain.secrets.get("parley/secretmem/tester@h1"));
+	}
+
+	@Test
 	public void aReferenceIsSavedAsItIs() throws IOException {
 		assertEquals(0, run("connect secretmem password=@env:NO_SUCH_VARIABLE_FOR_FSH_TEST /smem", "").exitCode);
 		ExecuteResult res = run("connect -save /smem refd", "");
