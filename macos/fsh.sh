@@ -10,6 +10,6 @@ if [ "$1" = "suspend" ]; then
 	shift
 fi
 
-debug="-agentlib:jdwp=transport=dt_socket,suspend=$suspend,address=localhost:8001,server=y"
+#debug="-agentlib:jdwp=transport=dt_socket,suspend=$suspend,address=localhost:8001,server=y"
 
 java $debug $NATIVE_ACCESS -Djava.library.path="$LIB_DIR" us.bringardner.fsh.Console "$@"
