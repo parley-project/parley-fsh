@@ -1653,7 +1653,7 @@ delimiter
 			variables.put("COMP_WORDBREAKS", " \t\n\"'@><=;|&(:");
 			// (once: what is limited here, so a shell that seems broken says why)
 			String notice = NativeStatus.notice();
-			if( notice != null && inv.command == null && inv.file == null ) {
+			if( notice != null && hosted == null && inv.command == null && inv.file == null ) {
 				stdErr.println(notice);
 			}
 		}
@@ -1674,7 +1674,7 @@ delimiter
 			if( NativeKeyboard.terminal()) {
 				// job control
 				options.add(Option.Monitor);
-			} else if( !hasControllingTerminal()) {
+			} else if( hosted == null && !hasControllingTerminal()) {
 				// as bash says it when it has no terminal for its jobs, with the shell's process group
 				long group;
 				try {
@@ -3254,7 +3254,7 @@ delimiter
 
 				// \h 	The host name, up to the first ‘.’.
 				case 'h': {
-					String host = getLocalHostName();
+					String host = hosted != null ? "fsh" : getLocalHostName();
 					int dot = host.indexOf('.');
 					ret.append(dot > 0 ? host.substring(0, dot) : host);
 				}
@@ -3263,7 +3263,7 @@ delimiter
 					// \H 	The host name.
 				case 'H': 
 					try {
-						String host = getLocalHostName();
+						String host = hosted != null ? "fsh" : getLocalHostName();
 						FileSource cwd = getCurrentDirectory();
 						if (!us.bringardner.parley.files.tree.LocalFiles.isLocal(cwd)) {
 							Properties prop = cwd.getFileSourceFactory().getConnectProperties();
@@ -3324,7 +3324,8 @@ delimiter
 					break;
 					// \\u	The username of the current user.
 				case 'u':
-					ret.append(System.getProperty("user.name"));
+					// (a hosted shell's user is the one who logged in: not the account the server runs as)
+					ret.append(hosted != null ? String.valueOf(envGet("USER")) : System.getProperty("user.name"));
 					break;
 					// \v	The Bash version (e.g., 2.00).
 				case 'v': 
