@@ -285,7 +285,7 @@ public class Connect extends ShellCommand{
 	 *
 	 * @return the settings that were replaced
 	 */
-	private static java.util.Set<String> ownFiles(ShellContext ctx, Properties props) {
+	public static java.util.Set<String> ownFiles(ShellContext ctx, Properties props) {
 		java.util.Set<String> ret = new java.util.HashSet<>();
 		String folder = ctx.console.hostedSettings().userFolder();
 		if( folder == null ) {
@@ -303,7 +303,10 @@ public class Connect extends ShellCommand{
 			}
 			try {
 				java.io.File base = new java.io.File(folder).getCanonicalFile();
-				java.io.File f = new java.io.File(base, rel.startsWith("/") ? rel.substring(1) : rel).getCanonicalFile();
+				// (a connection saved here holds the path on the server that was used: it is already inside the folder)
+				java.io.File same = new java.io.File(rel).getCanonicalFile();
+				java.io.File f = same.getPath().startsWith(base.getPath()+java.io.File.separator) ? same
+						: new java.io.File(base, rel.startsWith("/") ? rel.substring(1) : rel).getCanonicalFile();
 				// (the canonical path follows links and ..: it must still be inside the folder)
 				if( f.getPath().startsWith(base.getPath()+java.io.File.separator) ) {
 					props.setProperty(key, f.getPath());

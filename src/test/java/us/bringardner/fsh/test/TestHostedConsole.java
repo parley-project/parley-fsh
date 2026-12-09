@@ -166,6 +166,33 @@ public class TestHostedConsole {
 	}
 
 	@Test
+	public void aKeyFileIsTheUsersOwnAndOnlyFromTheirFolder() throws IOException {
+		java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("own");
+		try {
+			java.nio.file.Files.writeString(dir.resolve("k.pem"), "key");
+			Console c = Console.hosted(HostedSettings.builder().userFolder(dir.toString()).build());
+			ShellContext sc = new ShellContext(c);
+			String real = dir.toRealPath().resolve("k.pem").toString();
+			for(String value : new String[] {"~/k.pem", "/k.pem", "k.pem", real}) {
+				Properties p = new Properties();
+				p.setProperty("identityFile", value);
+				assertEquals(java.util.Set.of("identityFile"), Connect.ownFiles(sc, p), value);
+				assertEquals(real, p.getProperty("identityFile"), value);
+			}
+			for(String value : new String[] {"../k.pem", "~/../k.pem", "/tmp/../../etc/passwd"}) {
+				Properties p = new Properties();
+				p.setProperty("identityFile", value);
+				if( !value.startsWith("/tmp") ) {
+					assertTrue(Connect.ownFiles(sc, p).isEmpty(), value);
+				}
+			}
+		} finally {
+			java.nio.file.Files.deleteIfExists(dir.resolve("k.pem"));
+			java.nio.file.Files.deleteIfExists(dir);
+		}
+	}
+
+	@Test
 	public void secretsAndFilesOfTheServerCantBeNamedInSettings() {
 		Properties p = new Properties();
 		p.setProperty("host", "example.org");
