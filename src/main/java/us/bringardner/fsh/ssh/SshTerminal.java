@@ -143,8 +143,24 @@ public class SshTerminal implements KeyboardReader {
 		}
 	}
 
+	/** a line typed with no echo at all, as bash's read -s (see {@link #canAsk()}) */
+	public String askSilent(String question) throws IOException {
+		out.print(question);
+		out.flush();
+		masked = true;
+		silent = true;
+		try {
+			return readEdited();
+		} finally {
+			masked = false;
+			silent = false;
+		}
+	}
+
 	/** reading a secret: the echo is a * for each character */
 	private boolean masked;
+	/** reading with no echo at all: not even a * (erasing shows nothing either) */
+	private boolean silent;
 
 	private String readPlain() throws IOException {
 		ByteArrayOutputStream line = new ByteArrayOutputStream();
@@ -190,14 +206,16 @@ public class SshTerminal implements KeyboardReader {
 				return text(line);
 			case DEL:
 			case BS:
-				if( erase(line) ) {
+				if( erase(line) && !silent ) {
 					out.print("\b \b");
 					out.flush();
 				}
 				break;
 			case CTRL_U:
 				while( erase(line) ) {
-					out.print("\b \b");
+					if( !silent ) {
+						out.print("\b \b");
+					}
 				}
 				out.flush();
 				break;
@@ -221,7 +239,7 @@ public class SshTerminal implements KeyboardReader {
 					if( !masked ) {
 						out.write(b);
 						out.flush();
-					} else if( (b & 0xc0) != 0x80 ) {
+					} else if( !silent && (b & 0xc0) != 0x80 ) {
 						out.write('*');
 						out.flush();
 					}

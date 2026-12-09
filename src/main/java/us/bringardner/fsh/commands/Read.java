@@ -213,7 +213,7 @@ public class Read extends ShellCommand{
 		}
 		try {
 			// as bash: the prompt only when reading from a terminal
-			boolean terminal = Console.isKeyboard(ctx.stdin) || ctx.stdin instanceof NativeKeyboard;
+			boolean terminal = Console.isKeyboard(ctx.stdin) || ctx.stdin instanceof NativeKeyboard || askingTerminal(ctx) != null;
 			line = readLine(ctx,terminal ? prompt : "",lineDelim,timeout,editLineText,n, N, options);	
 		} catch (EOFException e2) {
 			// nothing left: as in bash the names are set to empty (so read x || [ -n "$x" ] ends)
@@ -388,6 +388,10 @@ public class Read extends ShellCommand{
 	}
 	
 	public String readLine(ShellContext ctx,String prompt, char lineDelim, int timeout, String editLineText,int n,int N, List<Options> options) throws IOException {
+		us.bringardner.fsh.ssh.SshTerminal term = askingTerminal(ctx);
+		if( term != null && lineDelim == '\n' && n < 0 && N < 0 && timeoutSeconds <= 0 ) {
+			return readLineFromTerminal(ctx, term, prompt, editLineText, options);
+		}
 		if(NativeKeyboard.isAvailible() && Console.isKeyboard(ctx.stdin) || ctx.stdin instanceof NativeKeyboard) {
 			return readLineNative(ctx,prompt, lineDelim, timeout, editLineText, n, N, options);
 		} else {
@@ -395,6 +399,57 @@ public class Read extends ShellCommand{
 		}
 	}
 	
+	/**
+	 * A line on a remote or web terminal: its keys come raw (Enter is a CR), so the line is typed with that terminal's own
+	 * echo and backspace; with -s nothing is echoed. A backslash at the end of the line goes on to the next line (unless -r).
+	 */
+	private String readLineFromTerminal(ShellContext ctx, us.bringardner.fsh.ssh.SshTerminal term, String prompt, String editLineText, List<Options> options) throws IOException {
+		boolean silent = options.contains(Options.s);
+		boolean raw = options.contains(Options.r);
+		eof = false;
+		timedOut = false;
+		escaped.clear();
+		if( editLineText != null && !editLineText.isEmpty() ) {
+			term.setEditLineText(editLineText);
+		}
+		StringBuilder buf = new StringBuilder();
+		String ask = prompt == null ? "" : prompt;
+		while( true ) {
+			String part = silent ? term.askSilent(ask) : term.ask(ask);
+			ask = "";
+			if( part == null ) {
+				if( buf.length() == 0 ) {
+					throw new EOFException();
+				}
+				eof = true;
+				break;
+			}
+			boolean more = false;
+			for(int i = 0; i < part.length(); i++) {
+				char c = part.charAt(i);
+				if( c == '\\' && !raw ) {
+					if( i + 1 == part.length() ) {
+						more = true;
+					} else {
+						// (an escaped character is never a separator)
+						escaped.set(buf.length());
+						buf.append(part.charAt(++i));
+					}
+				} else {
+					buf.append(c);
+				}
+			}
+			if( !more ) {
+				break;
+			}
+		}
+		if( silent ) {
+			// (the Enter that ended a silent line shows as the line break bash prints)
+			ctx.stderr.flush();
+		}
+		return buf.toString();
+	}
+
 	@SuppressWarnings("resource")
 	private String readLineNative(ShellContext ctx,String prompt, char lineDelim, int timeout, String editLineText, int n, int N,List<Options> options) throws IOException {
 		NativeKeyboard kb = new NativeKeyboard();
