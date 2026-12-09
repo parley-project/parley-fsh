@@ -803,6 +803,7 @@ delimiter
 		registerUtility(new Yes());
 		registerUtility(new Whoami());
 		registerUtility(new Hostname());
+		registerUtility(new TrustHost());
 		registerUtility(new Uname());
 		registerUtility(new Base64());
 		registerUtility(new Xxd());

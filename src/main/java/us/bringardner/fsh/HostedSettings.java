@@ -44,6 +44,7 @@ public final class HostedSettings {
 	private final Set<String> disabledCommands;
 	private final Set<String> blockedFactories;
 	private final Map<String, FileSource> mounts;
+	private final String knownHostsFile;
 
 	private HostedSettings(Builder b) {
 		this.root = b.root;
@@ -51,6 +52,15 @@ public final class HostedSettings {
 		this.disabledCommands = Collections.unmodifiableSet(new LinkedHashSet<>(b.disabledCommands));
 		this.blockedFactories = Collections.unmodifiableSet(new LinkedHashSet<>(b.blockedFactories));
 		this.mounts = Collections.unmodifiableMap(new LinkedHashMap<>(b.mounts));
+		this.knownHostsFile = b.knownHostsFile;
+	}
+
+	/**
+	 * The known_hosts file (a path of the server) that this shell's SFTP connections check, and
+	 * <code>trust-host</code> adds to: the shell's own, so that one user's trust is not another's. Null: none.
+	 */
+	public String knownHostsFile() {
+		return knownHostsFile;
 	}
 
 	/** folders connected under / when the shell starts (name: a folder at /name), e.g. a server folder the user may reach */
@@ -101,6 +111,7 @@ public final class HostedSettings {
 		private final Set<String> disabledCommands = new LinkedHashSet<>(DEFAULT_DISABLED);
 		private final Set<String> blockedFactories = new LinkedHashSet<>(DEFAULT_BLOCKED_FACTORIES);
 		private final Map<String, FileSource> mounts = new LinkedHashMap<>();
+		private String knownHostsFile;
 
 		private Builder() {
 		}
@@ -117,6 +128,12 @@ public final class HostedSettings {
 				throw new IllegalArgumentException("A mount is named by one name: "+name);
 			}
 			mounts.put(name, dir);
+			return this;
+		}
+
+		/** the shell's own known_hosts file, as a path of the server (see {@link HostedSettings#knownHostsFile()}) */
+		public Builder knownHostsFile(String path) {
+			this.knownHostsFile = path;
 			return this;
 		}
 

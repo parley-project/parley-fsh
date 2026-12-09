@@ -206,11 +206,24 @@ public class Connect extends ShellCommand{
 				ctx.stderr.println(name+": "+why);
 				return 1;
 			}
+			// (a server's host keys are checked against this shell's own known_hosts: see trust-host)
+			String known = ctx.console.hostedSettings().knownHostsFile();
+			if( known != null && props.containsKey("knownHosts") ) {
+				props.setProperty("knownHosts", known);
+			}
 		}
 		// a setting may name its secret by reference (password=@keychain:...); @prompt: asks on
 		// this shell's terminal
-		if( !CredentialPrompts.with(ctx, () -> factory.connect(props))) {
+		boolean connected;
+		try {
+			connected = CredentialPrompts.with(ctx, () -> factory.connect(props));
+		} catch (IOException e) {
+			hintTrustHost(ctx, props, e.getMessage());
+			throw e;
+		}
+		if( !connected ) {
 			ctx.stderr.println(name+": "+fid+" could not connect");
+			hintTrustHost(ctx, props, null);
 			return 1;
 		}
 		FileSource[] roots = factory.listRoots();
@@ -232,6 +245,19 @@ public class Connect extends ShellCommand{
 		}
 		ctx.stdout.println(factory.getTypeId()+" connected as "+at);
 		return 0;
+	}
+
+	/**
+	 * A hosted shell's SFTP connection refused for the server's host key: the message names a file of the
+	 * server and ssh-keyscan; the shell's way is trust-host.
+	 */
+	private void hintTrustHost(ShellContext ctx, Properties props, String message) {
+		if( ctx.console.isHosted() && props.containsKey("knownHosts") && props.getProperty("host") != null
+				&& (message == null || message.contains("host key")) ) {
+			String port = props.getProperty("port");
+			ctx.stderr.println(name+": if the server's host key isn't trusted yet, trust it with: trust-host "+props.getProperty("host")
+					+(port == null || port.isBlank() ? "" : " "+port));
+		}
 	}
 
 	/** settings that name a file or folder of the system (a key file, a trust store) */

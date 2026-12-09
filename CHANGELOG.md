@@ -2,6 +2,17 @@
 
 ## 2.0.0 (unreleased)
 
+### Added (2026-12-08: host keys and line editing for terminals that are not a computer's own)
+
+- `trust-host HOST [PORT]` fetches an SSH server's host key, shows its fingerprint and, after a yes, adds it to the
+  known_hosts file that `connect sftp` checks (`~/.ssh/known_hosts`; a hosted shell's own file, see
+  `HostedSettings.knownHostsFile`). A changed key is never replaced. In a hosted shell `connect sftp` checks that
+  file (a `knownHosts` setting is still refused) and, when the host key is what stopped it, says to use `trust-host`.
+  Tests: `TrustHostTest`.
+- An ssh session or web terminal with a pseudo terminal reads the line with the line editor, as the local `fsh`
+  does: the arrow keys, Home and End, Ctrl-A and Ctrl-E, Ctrl-R, the history, completion and `set -o vi`. A command's
+  question (`rm -i`, `trust-host`) is answered with the terminal's echo and backspace.
+
 ### Added (2026-12-08: hosted shell)
 
 - `Console.hosted(HostedSettings)` makes a shell for a program that shows it to a person, a terminal in a web page,

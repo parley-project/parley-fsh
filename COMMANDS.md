@@ -387,6 +387,7 @@ stays off.
 | `tee` | `tee [-ai] [FILE ...]` | Copy standard input to standard output and to each FILE. |
 | `tr` | `tr [-cdst] SET1 [SET2]` | Translate, squeeze or delete the characters of standard input. |
 | `truncate` | `truncate -s SIZE [-c] FILE...` | Shrink or extend (with zeros) each FILE to SIZE bytes; a file that doesn't exist is created. |
+| `trust-host` | `trust-host HOST [PORT]` | Fetch the SSH server's host key, show its fingerprint and ask whether to trust it: if you answer yes the key is added to your known_hosts file, so that connect sftp accepts the server. |
 | `uname` | `uname [-asnrvmpo]` | Print facts about the system (the kernel name with no option). |
 | `uniq` | `uniq [OPTION]... [INPUT [OUTPUT]]` | Filter the adjacent matching lines of INPUT (standard input with no INPUT or -) to OUTPUT (standard output). |
 | `unzip` | `unzip [-lonpq] [-d DIR] ZIPFILE [FILE ...]` | Extract the files of the archive ZIPFILE (the ones that match the FILEs, if any are given). |

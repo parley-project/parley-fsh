@@ -119,6 +119,18 @@ public class SshTerminal implements KeyboardReader {
 		return editor.readLine(prompt);
 	}
 
+	/** with a pseudo terminal: ask a question of the command that runs, the answer typed with the terminal's echo and backspace */
+	public boolean canAsk() {
+		return pty;
+	}
+
+	/** a line typed as the answer to a command's question (see {@link #canAsk()}) */
+	public String ask(String question) throws IOException {
+		out.print(question);
+		out.flush();
+		return readEdited();
+	}
+
 	private String readPlain() throws IOException {
 		ByteArrayOutputStream line = new ByteArrayOutputStream();
 		int b;

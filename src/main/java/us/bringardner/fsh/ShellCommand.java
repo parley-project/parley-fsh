@@ -692,6 +692,14 @@ public abstract class ShellCommand {
 	}
 
 	protected String promptAndGetReponse(ShellContext ctx, String prompt) throws IOException {
+		// (on a remote or web terminal the keys come raw, as CR: the answer is typed with that terminal's echo)
+		KeyboardReader kb = ctx.console.keyboardReader;
+		if( kb instanceof us.bringardner.fsh.ssh.SshTerminal ) {
+			us.bringardner.fsh.ssh.SshTerminal term = (us.bringardner.fsh.ssh.SshTerminal) kb;
+			if( term.canAsk() && ctx.stdin == term.getStdIn() ) {
+				return term.ask(prompt);
+			}
+		}
 		return promptAndGetReponse(ctx.stdout, ctx.stdin, prompt);
 	}
 
