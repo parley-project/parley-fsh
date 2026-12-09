@@ -691,14 +691,26 @@ public abstract class ShellCommand {
 		}
 	}
 
-	protected String promptAndGetReponse(ShellContext ctx, String prompt) throws IOException {
-		// (on a remote or web terminal the keys come raw, as CR: the answer is typed with that terminal's echo)
+	/**
+	 * The remote or web terminal that a command's input comes from when a question to the person is to be
+	 * answered on it (the keys come raw there, a line ends with CR and the terminal does no echo), else null.
+	 */
+	public static us.bringardner.fsh.ssh.SshTerminal askingTerminal(ShellContext ctx) {
 		KeyboardReader kb = ctx.console.keyboardReader;
 		if( kb instanceof us.bringardner.fsh.ssh.SshTerminal ) {
 			us.bringardner.fsh.ssh.SshTerminal term = (us.bringardner.fsh.ssh.SshTerminal) kb;
 			if( term.canAsk() && ctx.stdin == term.getStdIn() ) {
-				return term.ask(prompt);
+				return term;
 			}
+		}
+		return null;
+	}
+
+	protected String promptAndGetReponse(ShellContext ctx, String prompt) throws IOException {
+		// (on a remote or web terminal the keys come raw, as CR: the answer is typed with that terminal's echo)
+		us.bringardner.fsh.ssh.SshTerminal term = askingTerminal(ctx);
+		if( term != null ) {
+			return term.ask(prompt);
 		}
 		return promptAndGetReponse(ctx.stdout, ctx.stdin, prompt);
 	}

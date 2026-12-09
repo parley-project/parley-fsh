@@ -195,6 +195,11 @@ public final class SavedConnections {
 
 		/** One line from the shell's input, without the line end; null at the end of the input. */
 		private String readLine() throws IOException {
+			us.bringardner.fsh.ssh.SshTerminal term = us.bringardner.fsh.ShellCommand.askingTerminal(ctx);
+			if( term != null ) {
+				// (a remote or web terminal: the answer is typed with its echo, and ends with CR)
+				return term.ask("");
+			}
 			StringBuilder b = new StringBuilder();
 			int c = ctx.stdin.read();
 			if( c < 0 ) {
