@@ -44,7 +44,6 @@ public final class HostedSettings {
 	private final Set<String> disabledCommands;
 	private final Set<String> blockedFactories;
 	private final Map<String, FileSource> mounts;
-	private final String knownHostsFile;
 
 	private HostedSettings(Builder b) {
 		this.root = b.root;
@@ -52,26 +51,18 @@ public final class HostedSettings {
 		this.disabledCommands = Collections.unmodifiableSet(new LinkedHashSet<>(b.disabledCommands));
 		this.blockedFactories = Collections.unmodifiableSet(new LinkedHashSet<>(b.blockedFactories));
 		this.mounts = Collections.unmodifiableMap(new LinkedHashMap<>(b.mounts));
-		this.knownHostsFile = b.knownHostsFile;
-		this.userFolder = b.userFolder;
+		this.privateFolder = b.privateFolder;
 	}
 
-	/**
-	 * The known_hosts file (a path of the server) that this shell's SFTP connections check, and
-	 * <code>trust-host</code> adds to: the shell's own, so that one user's trust is not another's. Null: none.
-	 */
-	public String knownHostsFile() {
-		return knownHostsFile;
-	}
-
-	private final String userFolder;
+	private final FileSource privateFolder;
 
 	/**
-	 * The folder of the server (a path) that is this shell's own / : a file the person names in a
-	 * connection setting (an identityFile, say) is read from there and nowhere else. Null: none.
+	 * The shell's own private folder: its known_hosts (.ssh/known_hosts, which SFTP connections check and
+	 * <code>trust-host</code> adds to, so one user's trust is not another's), its key files, and what it needs
+	 * to keep that is the person's alone. Null: none.
 	 */
-	public String userFolder() {
-		return userFolder;
+	public FileSource privateFolder() {
+		return privateFolder;
 	}
 
 	/** folders connected under / when the shell starts (name: a folder at /name), e.g. a server folder the user may reach */
@@ -122,8 +113,7 @@ public final class HostedSettings {
 		private final Set<String> disabledCommands = new LinkedHashSet<>(DEFAULT_DISABLED);
 		private final Set<String> blockedFactories = new LinkedHashSet<>(DEFAULT_BLOCKED_FACTORIES);
 		private final Map<String, FileSource> mounts = new LinkedHashMap<>();
-		private String knownHostsFile;
-		private String userFolder;
+		private FileSource privateFolder;
 
 		private Builder() {
 		}
@@ -143,15 +133,9 @@ public final class HostedSettings {
 			return this;
 		}
 
-		/** the shell's own known_hosts file, as a path of the server (see {@link HostedSettings#knownHostsFile()}) */
-		public Builder knownHostsFile(String path) {
-			this.knownHostsFile = path;
-			return this;
-		}
-
-		/** the folder of the server that is the shell's own / (see {@link HostedSettings#userFolder()}) */
-		public Builder userFolder(String path) {
-			this.userFolder = path;
+		/** the shell's own private folder (see {@link HostedSettings#privateFolder()}) */
+		public Builder privateFolder(FileSource folder) {
+			this.privateFolder = folder;
 			return this;
 		}
 

@@ -53,7 +53,7 @@ public class TrustHostTest {
 	public void before() throws IOException {
 		dir = Files.createTempDirectory("trust-host");
 		known = dir.resolve(".ssh").resolve("known_hosts");
-		console = Console.hosted(HostedSettings.builder().env("HOME", "/home/pat").env("USER", "pat").knownHostsFile(known.toString()).build());
+		console = Console.hosted(HostedSettings.builder().env("HOME", "/home/pat").env("USER", "pat").privateFolder(us.bringardner.parley.files.FileSource.of(dir.toFile())).build());
 		out = new ByteArrayOutputStream();
 		err = new ByteArrayOutputStream();
 		console.setStdOut(new PrintStream(out));

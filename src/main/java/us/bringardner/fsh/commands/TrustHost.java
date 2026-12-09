@@ -60,9 +60,9 @@ public class TrustHost extends ShellCommand {
 	}
 
 	/** where the keys are kept: the shell's own file when it is hosted, else ~/.ssh/known_hosts */
-	static String knownHostsFile(ShellContext ctx) {
-		String hosted = ctx.console.isHosted() ? ctx.console.hostedSettings().knownHostsFile() : null;
-		return hosted != null ? hosted : System.getProperty("user.home")+"/.ssh/known_hosts";
+	static FileSource knownHosts(ShellContext ctx) throws IOException {
+		FileSource folder = ctx.console.isHosted() ? ctx.console.hostedSettings().privateFolder() : null;
+		return (folder != null ? folder.getChild(".ssh") : SshFiles.userSshDir()).getChild("known_hosts");
 	}
 
 	private int trust(ShellContext ctx, String host, int port) throws IOException {
@@ -95,8 +95,7 @@ public class TrustHost extends ShellCommand {
 			return 1;
 		}
 		PublicKey key = seen[0];
-		String file = knownHostsFile(ctx);
-		FileSource known = SshFiles.local(file);
+		FileSource known = knownHosts(ctx);
 		KnownHosts hosts = new KnownHosts(known);
 		String fingerprint = SshPublicKeys.fingerprint(key);
 		String type = SshPublicKeys.toOpenSsh(key).split(" ")[0];

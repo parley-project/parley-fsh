@@ -212,9 +212,15 @@ public class Connect extends ShellCommand{
 				return 1;
 			}
 			// (a server's host keys are checked against this shell's own known_hosts: see trust-host)
-			String known = ctx.console.hostedSettings().knownHostsFile();
-			if( known != null && props.containsKey("knownHosts") ) {
-				props.setProperty("knownHosts", known);
+			FileSource folder = ctx.console.hostedSettings().privateFolder();
+			if( folder != null && props.containsKey("knownHosts") ) {
+				try {
+					// (the provider takes this setting as a path)
+					props.setProperty("knownHosts", folder.getChild(".ssh").getChild("known_hosts").getAbsolutePath());
+				} catch (IOException e) {
+					ctx.stderr.println(name+": "+e.getMessage());
+					return 1;
+				}
 			}
 		}
 		// a setting may name its secret by reference (password=@keychain:...); @prompt: asks on
@@ -287,7 +293,7 @@ public class Connect extends ShellCommand{
 	 */
 	public static java.util.Set<String> ownFiles(ShellContext ctx, Properties props) {
 		java.util.Set<String> ret = new java.util.HashSet<>();
-		String folder = ctx.console.hostedSettings().userFolder();
+		FileSource folder = ctx.console.hostedSettings().privateFolder();
 		if( folder == null ) {
 			return ret;
 		}
@@ -297,19 +303,11 @@ public class Connect extends ShellCommand{
 					|| !key.toLowerCase(java.util.Locale.ROOT).contains("file") ) {
 				continue;
 			}
-			String rel = value.trim();
-			if( rel.equals("~") || rel.startsWith("~/") ) {
-				rel = rel.substring(1);
-			}
 			try {
-				java.io.File base = new java.io.File(folder).getCanonicalFile();
-				// (a connection saved here holds the path on the server that was used: it is already inside the folder)
-				java.io.File same = new java.io.File(rel).getCanonicalFile();
-				java.io.File f = same.getPath().startsWith(base.getPath()+java.io.File.separator) ? same
-						: new java.io.File(base, rel.startsWith("/") ? rel.substring(1) : rel).getCanonicalFile();
-				// (the canonical path follows links and ..: it must still be inside the folder)
-				if( f.getPath().startsWith(base.getPath()+java.io.File.separator) ) {
-					props.setProperty(key, f.getPath());
+				FileSource own = ownFile(folder, value.trim());
+				if( own != null ) {
+					// (the provider takes this setting as a path)
+					props.setProperty(key, own.getAbsolutePath());
 					ret.add(key);
 				}
 			} catch (IOException e) {
@@ -317,6 +315,28 @@ public class Connect extends ShellCommand{
 			}
 		}
 		return ret;
+	}
+
+	/**
+	 * The file in the folder that a setting names: ~/x, /x or x below the folder, or the path the folder's
+	 * own file already has (as a saved connection holds it). Null when it is not inside the folder (.. and links
+	 * are followed first).
+	 */
+	static FileSource ownFile(FileSource folder, String name) throws IOException {
+		String base = slashes(folder.getCanonicalFile().getAbsolutePath());
+		String rel = name.equals("~") || name.startsWith("~/") ? name.substring(1) : name;
+		String same = slashes(folder.getFileSourceFactory().createFileSource(rel).getCanonicalFile().getAbsolutePath());
+		FileSource ret;
+		if( rel.startsWith("/") && same.startsWith(base+"/") ) {
+			ret = folder.getFileSourceFactory().createFileSource(same);
+		} else {
+			ret = folder.getFileSourceFactory().createFileSource(base+"/"+(rel.startsWith("/") ? rel.substring(1) : rel)).getCanonicalFile();
+		}
+		return slashes(ret.getAbsolutePath()).startsWith(base+"/") ? ret : null;
+	}
+
+	private static String slashes(String path) {
+		return path.replace('\\', '/');
 	}
 
 	private static String hostedProblem(Properties props, java.util.Set<String> own) {

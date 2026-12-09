@@ -170,7 +170,7 @@ public class TestHostedConsole {
 		java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("own");
 		try {
 			java.nio.file.Files.writeString(dir.resolve("k.pem"), "key");
-			Console c = Console.hosted(HostedSettings.builder().userFolder(dir.toString()).build());
+			Console c = Console.hosted(HostedSettings.builder().privateFolder(us.bringardner.parley.files.FileSource.of(dir.toFile())).build());
 			ShellContext sc = new ShellContext(c);
 			String real = dir.toRealPath().resolve("k.pem").toString();
 			for(String value : new String[] {"~/k.pem", "/k.pem", "k.pem", real}) {
