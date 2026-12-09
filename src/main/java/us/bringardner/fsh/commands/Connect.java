@@ -215,8 +215,8 @@ public class Connect extends ShellCommand{
 			FileSource folder = ctx.console.hostedSettings().privateFolder();
 			if( folder != null && props.containsKey("knownHosts") ) {
 				try {
-					// (the provider takes this setting as a path)
-					props.setProperty("knownHosts", folder.getChild(".ssh").getChild("known_hosts").getAbsolutePath());
+					// (the setting is the FileSource itself: its file system need not be the server's disk)
+					props.put("knownHosts", folder.getChild(".ssh").getChild("known_hosts"));
 				} catch (IOException e) {
 					ctx.stderr.println(name+": "+e.getMessage());
 					return 1;
@@ -306,8 +306,8 @@ public class Connect extends ShellCommand{
 			try {
 				FileSource own = ownFile(folder, value.trim());
 				if( own != null ) {
-					// (the provider takes this setting as a path)
-					props.setProperty(key, own.getAbsolutePath());
+					// (the setting is the FileSource itself)
+					props.put(key, own);
 					ret.add(key);
 				}
 			} catch (IOException e) {

@@ -177,7 +177,9 @@ public class TestHostedConsole {
 				Properties p = new Properties();
 				p.setProperty("identityFile", value);
 				assertEquals(java.util.Set.of("identityFile"), Connect.ownFiles(sc, p), value);
-				assertEquals(real, p.getProperty("identityFile"), value);
+				Object setting = p.get("identityFile");
+				assertTrue(setting instanceof us.bringardner.parley.files.FileSource, value);
+				assertEquals(real, ((us.bringardner.parley.files.FileSource) setting).getCanonicalFile().getAbsolutePath(), value);
 			}
 			for(String value : new String[] {"../k.pem", "~/../k.pem", "/tmp/../../etc/passwd"}) {
 				Properties p = new Properties();
