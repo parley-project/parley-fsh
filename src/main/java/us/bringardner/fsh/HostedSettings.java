@@ -53,6 +53,7 @@ public final class HostedSettings {
 		this.blockedFactories = Collections.unmodifiableSet(new LinkedHashSet<>(b.blockedFactories));
 		this.mounts = Collections.unmodifiableMap(new LinkedHashMap<>(b.mounts));
 		this.knownHostsFile = b.knownHostsFile;
+		this.userFolder = b.userFolder;
 	}
 
 	/**
@@ -61,6 +62,16 @@ public final class HostedSettings {
 	 */
 	public String knownHostsFile() {
 		return knownHostsFile;
+	}
+
+	private final String userFolder;
+
+	/**
+	 * The folder of the server (a path) that is this shell's own / : a file the person names in a
+	 * connection setting (an identityFile, say) is read from there and nowhere else. Null: none.
+	 */
+	public String userFolder() {
+		return userFolder;
 	}
 
 	/** folders connected under / when the shell starts (name: a folder at /name), e.g. a server folder the user may reach */
@@ -112,6 +123,7 @@ public final class HostedSettings {
 		private final Set<String> blockedFactories = new LinkedHashSet<>(DEFAULT_BLOCKED_FACTORIES);
 		private final Map<String, FileSource> mounts = new LinkedHashMap<>();
 		private String knownHostsFile;
+		private String userFolder;
 
 		private Builder() {
 		}
@@ -134,6 +146,12 @@ public final class HostedSettings {
 		/** the shell's own known_hosts file, as a path of the server (see {@link HostedSettings#knownHostsFile()}) */
 		public Builder knownHostsFile(String path) {
 			this.knownHostsFile = path;
+			return this;
+		}
+
+		/** the folder of the server that is the shell's own / (see {@link HostedSettings#userFolder()}) */
+		public Builder userFolder(String path) {
+			this.userFolder = path;
 			return this;
 		}
 

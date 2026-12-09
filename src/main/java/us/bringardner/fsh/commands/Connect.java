@@ -205,7 +205,8 @@ public class Connect extends ShellCommand{
 			}
 		}
 		if( ctx.console.isHosted()) {
-			String why = hostedProblem(props);
+			java.util.Set<String> own = ownFiles(ctx, props);
+			String why = hostedProblem(props, own);
 			if( why != null ) {
 				ctx.stderr.println(name+": "+why);
 				return 1;
@@ -274,12 +275,54 @@ public class Connect extends ShellCommand{
 	 * person's own.
 	 */
 	public static String hostedProblem(Properties props) {
+		return hostedProblem(props, java.util.Collections.emptySet());
+	}
+
+	/**
+	 * A setting that names a key file (a name with "file" in it, except the known_hosts: see
+	 * trust-host) is a file of the person's own folder, which is the shell's /; it's replaced by
+	 * its path on the server. A path that leaves the folder isn't replaced, and stays refused.
+	 *
+	 * @return the settings that were replaced
+	 */
+	private static java.util.Set<String> ownFiles(ShellContext ctx, Properties props) {
+		java.util.Set<String> ret = new java.util.HashSet<>();
+		String folder = ctx.console.hostedSettings().userFolder();
+		if( folder == null ) {
+			return ret;
+		}
+		for(String key : props.stringPropertyNames()) {
+			String value = props.getProperty(key);
+			if( value == null || value.isBlank() || value.startsWith("@") || key.equalsIgnoreCase("knownHosts")
+					|| !key.toLowerCase(java.util.Locale.ROOT).contains("file") ) {
+				continue;
+			}
+			String rel = value.trim();
+			if( rel.equals("~") || rel.startsWith("~/") ) {
+				rel = rel.substring(1);
+			}
+			try {
+				java.io.File base = new java.io.File(folder).getCanonicalFile();
+				java.io.File f = new java.io.File(base, rel.startsWith("/") ? rel.substring(1) : rel).getCanonicalFile();
+				// (the canonical path follows links and ..: it must still be inside the folder)
+				if( f.getPath().startsWith(base.getPath()+java.io.File.separator) ) {
+					props.setProperty(key, f.getPath());
+					ret.add(key);
+				}
+			} catch (IOException e) {
+				// not replaced: refused below
+			}
+		}
+		return ret;
+	}
+
+	private static String hostedProblem(Properties props, java.util.Set<String> own) {
 		for(String key : props.stringPropertyNames()) {
 			String value = props.getProperty(key);
 			if( value != null && value.startsWith("@") && !value.startsWith("@prompt:")) {
 				return key+": a reference to a secret of the server isn't available in this shell (type the value, or use @prompt:)";
 			}
-			if( LOCAL_SETTING.matcher(key).matches() && value != null && !value.isBlank()) {
+			if( !own.contains(key) && LOCAL_SETTING.matcher(key).matches() && value != null && !value.isBlank()) {
 				return key+": files of the server aren't available in this shell";
 			}
 		}
