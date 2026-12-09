@@ -131,6 +131,21 @@ public class SshTerminal implements KeyboardReader {
 		return readEdited();
 	}
 
+	/** a secret typed as the answer to a command's question: each character shows as * (see {@link #canAsk()}) */
+	public String askSecret(String question) throws IOException {
+		out.print(question);
+		out.flush();
+		masked = true;
+		try {
+			return readEdited();
+		} finally {
+			masked = false;
+		}
+	}
+
+	/** reading a secret: the echo is a * for each character */
+	private boolean masked;
+
 	private String readPlain() throws IOException {
 		ByteArrayOutputStream line = new ByteArrayOutputStream();
 		int b;
@@ -203,8 +218,13 @@ public class SshTerminal implements KeyboardReader {
 			default:
 				if( b >= 0x20 || b >= 0x80 ) {
 					line.write(b);
-					out.write(b);
-					out.flush();
+					if( !masked ) {
+						out.write(b);
+						out.flush();
+					} else if( (b & 0xc0) != 0x80 ) {
+						out.write('*');
+						out.flush();
+					}
 				}
 			}
 		}

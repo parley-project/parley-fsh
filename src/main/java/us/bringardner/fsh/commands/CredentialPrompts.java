@@ -98,6 +98,12 @@ public final class CredentialPrompts {
 			// standard input isn't a terminal, so it can't be read without echo: ask in a dialog
 			return askInDialog(prompt.trim().endsWith(":") ? prompt.trim().substring(0, prompt.trim().length()-1) : prompt.trim());
 		}
+		us.bringardner.fsh.ssh.SshTerminal term = us.bringardner.fsh.ShellCommand.askingTerminal(ctx);
+		if( term != null ) {
+			// (a remote or web terminal: the keys come raw, a line ends with CR)
+			String line = term.askSecret(prompt);
+			return line == null ? null : line.toCharArray();
+		}
 		char mask = secretMask(ctx);
 		if( NativeKeyboard.isAvailible() && us.bringardner.fsh.Console.isKeyboard(ctx.stdin) || ctx.stdin instanceof NativeKeyboard ) {
 			// a terminal: a spinner, or a mask (*) for each character typed
