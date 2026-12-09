@@ -323,16 +323,32 @@ public class Connect extends ShellCommand{
 	 * are followed first).
 	 */
 	static FileSource ownFile(FileSource folder, String name) throws IOException {
-		String base = slashes(folder.getCanonicalFile().getAbsolutePath());
-		String rel = name.equals("~") || name.startsWith("~/") ? name.substring(1) : name;
-		String same = slashes(folder.getFileSourceFactory().createFileSource(rel).getCanonicalFile().getAbsolutePath());
-		FileSource ret;
-		if( rel.startsWith("/") && same.startsWith(base+"/") ) {
-			ret = folder.getFileSourceFactory().createFileSource(same);
-		} else {
-			ret = folder.getFileSourceFactory().createFileSource(base+"/"+(rel.startsWith("/") ? rel.substring(1) : rel)).getCanonicalFile();
+		// (paths of the folder's own file system: a confined folder's canonical path is the server's real one)
+		String base = slashes(folder.getAbsolutePath());
+		String prefix = base.endsWith("/") ? base : base+"/";
+		// (~/x is x in the folder)
+		String rel = name.equals("~") ? "" : name.startsWith("~/") ? name.substring(2) : name;
+		if( rel.startsWith("/") && !rel.startsWith(prefix)) {
+			// (an absolute path outside the folder is not one of its files)
+			return null;
 		}
-		return slashes(ret.getAbsolutePath()).startsWith(base+"/") ? ret : null;
+		String path = rel.startsWith("/") ? rel : prefix+rel;
+		java.util.ArrayList<String> parts = new java.util.ArrayList<>();
+		for(String part : path.split("/")) {
+			if( part.isEmpty() || part.equals(".")) {
+				continue;
+			}
+			if( part.equals("..")) {
+				if( parts.isEmpty()) {
+					return null;
+				}
+				parts.remove(parts.size()-1);
+			} else {
+				parts.add(part);
+			}
+		}
+		String clean = "/"+String.join("/", parts);
+		return clean.startsWith(prefix) ? folder.getFileSourceFactory().createFileSource(clean) : null;
 	}
 
 	private static String slashes(String path) {

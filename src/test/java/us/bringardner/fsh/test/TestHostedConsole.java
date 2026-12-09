@@ -170,25 +170,40 @@ public class TestHostedConsole {
 		java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("own");
 		try {
 			java.nio.file.Files.writeString(dir.resolve("k.pem"), "key");
-			Console c = Console.hosted(HostedSettings.builder().privateFolder(us.bringardner.parley.files.FileSource.of(dir.toFile())).build());
-			ShellContext sc = new ShellContext(c);
+			java.nio.file.Files.createDirectories(dir.resolve("dom/tony"));
+			java.nio.file.Files.writeString(dir.resolve("dom/tony/k.pem"), "home key");
+			us.bringardner.parley.files.FileSource top = new us.bringardner.parley.files.tree.ConfinedFileSourceFactory(
+					us.bringardner.parley.files.FileSource.of(dir.toFile())).root();
 			String real = dir.toRealPath().resolve("k.pem").toString();
-			for(String value : new String[] {"~/k.pem", "/k.pem", "k.pem", real}) {
-				Properties p = new Properties();
-				p.setProperty("identityFile", value);
-				assertEquals(java.util.Set.of("identityFile"), Connect.ownFiles(sc, p), value);
-				Object setting = p.get("identityFile");
-				assertTrue(setting instanceof us.bringardner.parley.files.FileSource, value);
-				assertEquals(real, ((us.bringardner.parley.files.FileSource) setting).getCanonicalFile().getAbsolutePath(), value);
-			}
-			for(String value : new String[] {"../k.pem", "~/../k.pem", "/tmp/../../etc/passwd"}) {
-				Properties p = new Properties();
-				p.setProperty("identityFile", value);
-				if( !value.startsWith("/tmp") ) {
+			// the folder is the area's top, or the user's home below it: ~/x, x and /x name files of the folder
+			for(boolean home : new boolean[] {false, true}) {
+				us.bringardner.parley.files.FileSource folder = home ? top.getChild("dom").getChild("tony") : top;
+				Console c = Console.hosted(HostedSettings.builder().privateFolder(folder).build());
+				ShellContext sc = new ShellContext(c);
+				String where = home ? "/dom/tony/k.pem" : "/k.pem";
+				for(String value : home ? new String[] {"~/k.pem", "k.pem", "/dom/tony/k.pem"} : new String[] {"~/k.pem", "/k.pem", "k.pem"}) {
+					Properties p = new Properties();
+					p.setProperty("identityFile", value);
+					assertEquals(java.util.Set.of("identityFile"), Connect.ownFiles(sc, p), value);
+					Object setting = p.get("identityFile");
+					assertTrue(setting instanceof us.bringardner.parley.files.FileSource, value);
+					us.bringardner.parley.files.FileSource f = (us.bringardner.parley.files.FileSource) setting;
+					assertEquals(where, f.getAbsolutePath(), value);
+					try (java.io.InputStream in = f.getInputStream()) {
+						assertEquals(home ? "home key" : "key", new String(in.readAllBytes()), value);
+					}
+				}
+				// (a server path is only a name inside the area: below the top it is not the home's file)
+				for(String value : home ? new String[] {"../k.pem", "~/../../k.pem", real, "/k.pem"} : new String[] {"../k.pem", "~/../../k.pem"}) {
+					Properties p = new Properties();
+					p.setProperty("identityFile", value);
 					assertTrue(Connect.ownFiles(sc, p).isEmpty(), value);
 				}
 			}
 		} finally {
+			java.nio.file.Files.deleteIfExists(dir.resolve("dom/tony/k.pem"));
+			java.nio.file.Files.deleteIfExists(dir.resolve("dom/tony"));
+			java.nio.file.Files.deleteIfExists(dir.resolve("dom"));
 			java.nio.file.Files.deleteIfExists(dir.resolve("k.pem"));
 			java.nio.file.Files.deleteIfExists(dir);
 		}
