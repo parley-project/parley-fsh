@@ -126,4 +126,46 @@ public class TestHostedFolders {
 		org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
 				() -> HostedSettings.builder().mount("..", null));
 	}
+
+	@Test
+	public void aSecretIsSavedAsAPromptAndNeverKeptOnTheServer() throws Exception {
+		TestConnectSaved.MemoryKeychain keychain = new TestConnectSaved.MemoryKeychain();
+		us.bringardner.parley.files.credentials.CredentialProvider before =
+				us.bringardner.parley.files.credentials.Credentials.get("keychain").orElse(null);
+		String dialog = System.getProperty("parley.fsh.credentials.dialog");
+		String folder = System.getProperty(us.bringardner.fsh.commands.SavedConnections.FOLDER_PROPERTY);
+		us.bringardner.parley.files.credentials.Credentials.register(keychain);
+		System.setProperty("parley.fsh.credentials.dialog", "false");
+		System.setProperty(us.bringardner.fsh.commands.SavedConnections.FOLDER_PROPERTY, "/saved");
+		console.isInteractive = true;
+		console.setStdIn(new ByteArrayInputStream("ref\n".getBytes(StandardCharsets.UTF_8)));
+		try {
+			assertEquals(0, run("mkdir /saved"));
+			assertEquals(0, run("connect secretmem password=hunter2 user=tester host=h1 /smem"), err.toString());
+			assertEquals(0, run("connect -save /smem sec"), err.toString());
+			assertTrue(out().contains("saved as a prompt"), out());
+			String saved = Files.readString(new File(home, "saved/sec.properties").toPath());
+			assertTrue(saved.contains("@prompt"), saved);
+			assertFalse(saved.contains("hunter2"), saved);
+			assertFalse(saved.contains("@keychain:"), saved);
+			assertTrue(keychain.secrets.isEmpty(), "the server's keychain is never written");
+		} finally {
+			console.isInteractive = false;
+			if( before == null ) {
+				us.bringardner.parley.files.credentials.Credentials.unregister("keychain");
+			} else {
+				us.bringardner.parley.files.credentials.Credentials.register(before);
+			}
+			restore("parley.fsh.credentials.dialog", dialog);
+			restore(us.bringardner.fsh.commands.SavedConnections.FOLDER_PROPERTY, folder);
+		}
+	}
+
+	private static void restore(String key, String value) {
+		if( value == null ) {
+			System.clearProperty(key);
+		} else {
+			System.setProperty(key, value);
+		}
+	}
 }

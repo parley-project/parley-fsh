@@ -170,6 +170,11 @@ public final class SavedConnections {
 
 		@Override
 		public SecretChoice askSecret(String setting) throws IOException {
+			if( ctx.console.isHosted()) {
+				// (a hosted shell never keeps a secret on the server: its keychain, if it has one, is shared by every user)
+				ctx.stdout.println(setting+" was given as a value; it is saved as a prompt (asked for each time), not kept on the server.");
+				return SecretChoice.PROMPT;
+			}
 			for(int tries = 0; tries < 3; tries++) {
 				ctx.stdout.print(setting+" was given as a value. Save as ref (kept in the keychain) or prompt (asked for each time)? [ref/prompt] ");
 				ctx.stdout.flush();
