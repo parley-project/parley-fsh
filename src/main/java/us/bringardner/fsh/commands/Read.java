@@ -389,8 +389,8 @@ public class Read extends ShellCommand{
 	
 	public String readLine(ShellContext ctx,String prompt, char lineDelim, int timeout, String editLineText,int n,int N, List<Options> options) throws IOException {
 		us.bringardner.fsh.ssh.SshTerminal term = askingTerminal(ctx);
-		if( term != null && lineDelim == '\n' && n < 0 && N < 0 && timeoutSeconds <= 0 ) {
-			return readLineFromTerminal(ctx, term, prompt, editLineText, options);
+		if( term != null && n != 0 && N != 0 && lineDelim < 0x80 ) {
+			return readLineFromTerminal(ctx, term, prompt, editLineText, lineDelim, n, N, options);
 		}
 		if(NativeKeyboard.isAvailible() && Console.isKeyboard(ctx.stdin) || ctx.stdin instanceof NativeKeyboard) {
 			return readLineNative(ctx,prompt, lineDelim, timeout, editLineText, n, N, options);
@@ -401,9 +401,9 @@ public class Read extends ShellCommand{
 	
 	/**
 	 * A line on a remote or web terminal: its keys come raw (Enter is a CR), so the line is typed with that terminal's own
-	 * echo and backspace; with -s nothing is echoed. A backslash at the end of the line goes on to the next line (unless -r).
+	 * echo and backspace; with -s nothing is echoed. A backslash at the end of the line goes on to the next line (unless -r); -t, -n, -N and -d end it as read does.
 	 */
-	private String readLineFromTerminal(ShellContext ctx, us.bringardner.fsh.ssh.SshTerminal term, String prompt, String editLineText, List<Options> options) throws IOException {
+	private String readLineFromTerminal(ShellContext ctx, us.bringardner.fsh.ssh.SshTerminal term, String prompt, String editLineText, char lineDelim, int n, int N, List<Options> options) throws IOException {
 		boolean silent = options.contains(Options.s);
 		boolean raw = options.contains(Options.r);
 		eof = false;
@@ -415,8 +415,15 @@ public class Read extends ShellCommand{
 		StringBuilder buf = new StringBuilder();
 		String ask = prompt == null ? "" : prompt;
 		while( true ) {
-			String part = silent ? term.askSilent(ask) : term.ask(ask);
+			int max = N > 0 ? N : n > 0 ? n : 0;
+			long ms = timeoutSeconds > 0 ? (long) (timeoutSeconds * 1000) : 0;
+			String part = term.askFor(ask, silent, ms, max, N > 0, lineDelim == '\n' || N > 0 ? -1 : lineDelim);
 			ask = "";
+			if( term.timedOut() ) {
+				timedOut = true;
+				buf.append(part == null ? "" : part);
+				return buf.toString();
+			}
 			if( part == null ) {
 				if( buf.length() == 0 ) {
 					throw new EOFException();
@@ -429,7 +436,7 @@ public class Read extends ShellCommand{
 				char c = part.charAt(i);
 				if( c == '\\' && !raw ) {
 					if( i + 1 == part.length() ) {
-						more = true;
+						more = n < 0 && N < 0 && lineDelim == '\n';
 					} else {
 						// (an escaped character is never a separator)
 						escaped.set(buf.length());

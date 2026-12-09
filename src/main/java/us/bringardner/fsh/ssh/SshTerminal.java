@@ -157,6 +157,64 @@ public class SshTerminal implements KeyboardReader {
 		}
 	}
 
+	/**
+	 * A line typed as read's answer: as {@link #ask} (or with no echo at all, {@code silent}), but with read's own
+	 * ways to end: after TIMEOUT_MS of waiting (the text typed so far is returned, see {@link #timedOut()}), after
+	 * MAX characters (Enter ends it earlier unless EXACT, which takes Enter as a character too), or at DELIMITER
+	 * (an ASCII character other than the line end, which is then an ordinary character); none of these: 0, 0, -1.
+	 */
+	public String askFor(String question, boolean silent, long timeoutMs, int max, boolean exact, int delimiter) throws IOException {
+		out.print(question);
+		out.flush();
+		this.silent = silent;
+		this.masked = silent;
+		this.deadline = timeoutMs > 0 ? System.currentTimeMillis() + timeoutMs : -1;
+		this.timedOut = false;
+		this.maxChars = max;
+		this.exactChars = exact;
+		this.delimiter = delimiter;
+		try {
+			return readEdited();
+		} finally {
+			masked = false;
+			this.silent = false;
+			deadline = -1;
+			maxChars = 0;
+			exactChars = false;
+			delimiter = -1;
+		}
+	}
+
+	/** true when the last {@link #askFor} ended because the time ran out */
+	public boolean timedOut() {
+		return timedOut;
+	}
+
+	private long deadline = -1;
+	private volatile boolean timedOut;
+	private int maxChars;
+	private boolean exactChars;
+	private int delimiter = -1;
+
+	/** false when the time ran out before a key came */
+	private boolean waitForKey() throws IOException {
+		if( deadline < 0 ) {
+			return true;
+		}
+		while( in instanceof us.bringardner.fsh.SharedInput ? !((us.bringardner.fsh.SharedInput) in).readyOrEnded() : in.available() <= 0 ) {
+			if( System.currentTimeMillis() >= deadline ) {
+				return false;
+			}
+			try {
+				Thread.sleep(5);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/** reading a secret: the echo is a * for each character */
 	private boolean masked;
 	/** reading with no echo at all: not even a * (erasing shows nothing either) */
@@ -187,6 +245,10 @@ public class SshTerminal implements KeyboardReader {
 			out.flush();
 		}
 		while( true ) {
+			if( !waitForKey() ) {
+				timedOut = true;
+				return text(line);
+			}
 			int b = in.read();
 			if( b < 0 ) {
 				return line.size() == 0 ? null : text(line);
@@ -201,8 +263,18 @@ public class SshTerminal implements KeyboardReader {
 				afterCr = true;
 				// fall through
 			case '\n':
-				out.print("\n");
-				out.flush();
+				if( !silent ) {
+					out.print("\n");
+					out.flush();
+				}
+				if( exactChars || delimiter >= 0 ) {
+					// (read -N and read -d take Enter as a character of the answer)
+					line.write('\n');
+					if( maxChars > 0 && count(line) >= maxChars ) {
+						return text(line);
+					}
+					break;
+				}
 				return text(line);
 			case DEL:
 			case BS:
@@ -235,6 +307,13 @@ public class SshTerminal implements KeyboardReader {
 				break;
 			default:
 				if( b >= 0x20 || b >= 0x80 ) {
+					if( delimiter >= 0 && b == delimiter ) {
+						if( !silent ) {
+							out.write(b);
+							out.flush();
+						}
+						return text(line);
+					}
 					line.write(b);
 					if( !masked ) {
 						out.write(b);
@@ -243,9 +322,18 @@ public class SshTerminal implements KeyboardReader {
 						out.write('*');
 						out.flush();
 					}
+					if( maxChars > 0 && b < 0x80 && count(line) >= maxChars ) {
+						// (an ASCII character is complete: a longer one ends when its last byte came, below)
+						return text(line);
+					}
 				}
 			}
 		}
+	}
+
+	private static int count(ByteArrayOutputStream line) {
+		String t = text(line);
+		return t.codePointCount(0, t.length());
 	}
 
 	/**
