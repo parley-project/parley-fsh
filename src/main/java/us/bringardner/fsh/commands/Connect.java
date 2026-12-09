@@ -286,17 +286,14 @@ public class Connect extends ShellCommand{
 
 	/**
 	 * A setting that names a key file (a name with "file" in it, except the known_hosts: see
-	 * trust-host) is a file of the person's own folder, which is the shell's /; it's replaced by
-	 * its path on the server. A path that leaves the folder isn't replaced, and stays refused.
+	 * trust-host) is a file of this shell's own file system, named as any command names it (~/x, a
+	 * path from /, or one from the current directory). It is replaced by that file itself, so its
+	 * reading is the shell's and can't reach anything the shell can't.
 	 *
 	 * @return the settings that were replaced
 	 */
 	public static java.util.Set<String> ownFiles(ShellContext ctx, Properties props) {
 		java.util.Set<String> ret = new java.util.HashSet<>();
-		FileSource folder = ctx.console.hostedSettings().privateFolder();
-		if( folder == null ) {
-			return ret;
-		}
 		for(String key : props.stringPropertyNames()) {
 			String value = props.getProperty(key);
 			if( value == null || value.isBlank() || value.startsWith("@") || key.equalsIgnoreCase("knownHosts")
@@ -304,12 +301,9 @@ public class Connect extends ShellCommand{
 				continue;
 			}
 			try {
-				FileSource own = ownFile(folder, value.trim());
-				if( own != null ) {
-					// (the setting is the FileSource itself)
-					props.put(key, own);
-					ret.add(key);
-				}
+				// (the setting is the FileSource itself)
+				props.put(key, ownFile(ctx, value.trim()));
+				ret.add(key);
 			} catch (IOException e) {
 				// not replaced: refused below
 			}
@@ -317,34 +311,15 @@ public class Connect extends ShellCommand{
 		return ret;
 	}
 
-	/**
-	 * The file in the folder that a setting names: ~/x, /x or x below the folder, or the path the folder's
-	 * own file already has (as a saved connection holds it). Null when it is not inside the folder (.. and links
-	 * are followed first).
-	 */
-	static FileSource ownFile(FileSource folder, String name) throws IOException {
-		// (paths of the folder's own file system, as the shell shows them: the shell's / is the top of it, and .. stops there)
-		String base = slashes(folder.getAbsolutePath());
-		String rel = name.equals("~") ? "" : name.startsWith("~/") ? name.substring(2) : name;
-		String path = rel.startsWith("/") ? rel : base+"/"+rel;
-		java.util.ArrayList<String> parts = new java.util.ArrayList<>();
-		for(String part : path.split("/")) {
-			if( part.isEmpty() || part.equals(".")) {
-				continue;
-			}
-			if( part.equals("..")) {
-				if( !parts.isEmpty()) {
-					parts.remove(parts.size()-1);
-				}
-			} else {
-				parts.add(part);
-			}
+	/** The file this shell calls name: ~ is its HOME, a relative name is from the current directory. */
+	static FileSource ownFile(ShellContext ctx, String name) throws IOException {
+		String path = name;
+		if( name.equals("~") || name.startsWith("~/")) {
+			Object home = ctx.getVariable("HOME");
+			String h = home == null || home.toString().isEmpty() ? "/" : home.toString();
+			path = (h.endsWith("/") ? h.substring(0, h.length()-1) : h)+name.substring(1);
 		}
-		return folder.getFileSourceFactory().createFileSource("/"+String.join("/", parts));
-	}
-
-	private static String slashes(String path) {
-		return path.replace('\\', '/');
+		return ctx.getFileSource(path);
 	}
 
 	private static String hostedProblem(Properties props, java.util.Set<String> own) {

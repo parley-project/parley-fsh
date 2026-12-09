@@ -166,49 +166,35 @@ public class TestHostedConsole {
 	}
 
 	@Test
-	public void aKeyFileIsTheUsersOwnAndOnlyFromTheirFolder() throws IOException {
+	public void aKeyFileIsAFileOfTheShellsOwnFileSystem() throws Exception {
 		java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("own");
 		try {
-			java.nio.file.Files.writeString(dir.resolve("k.pem"), "key");
 			java.nio.file.Files.createDirectories(dir.resolve("dom/tony"));
+			java.nio.file.Files.writeString(dir.resolve("k.pem"), "top key");
 			java.nio.file.Files.writeString(dir.resolve("dom/tony/k.pem"), "home key");
-			us.bringardner.parley.files.FileSource top = new us.bringardner.parley.files.tree.ConfinedFileSourceFactory(
-					us.bringardner.parley.files.FileSource.of(dir.toFile())).root();
-			String real = dir.toRealPath().resolve("k.pem").toString();
-			// the folder is the area's top, or the user's home below it: ~/x, x and /x name files of the folder
-			for(boolean home : new boolean[] {false, true}) {
-				us.bringardner.parley.files.FileSource folder = home ? top.getChild("dom").getChild("tony") : top;
-				Console c = Console.hosted(HostedSettings.builder().privateFolder(folder).build());
-				ShellContext sc = new ShellContext(c);
-				String where = home ? "/dom/tony/k.pem" : "/k.pem";
-				for(String value : home ? new String[] {"~/k.pem", "k.pem", "/dom/tony/k.pem"} : new String[] {"~/k.pem", "/k.pem", "k.pem"}) {
-					Properties p = new Properties();
-					p.setProperty("identityFile", value);
-					assertEquals(java.util.Set.of("identityFile"), Connect.ownFiles(sc, p), value);
-					Object setting = p.get("identityFile");
-					assertTrue(setting instanceof us.bringardner.parley.files.FileSource, value);
-					us.bringardner.parley.files.FileSource f = (us.bringardner.parley.files.FileSource) setting;
-					assertEquals(where, f.getAbsolutePath(), value);
-					try (java.io.InputStream in = f.getInputStream()) {
-						assertEquals(home ? "home key" : "key", new String(in.readAllBytes()), value);
-					}
-				}
-				// a path in the shell's own file system is that file, wherever in it (.. stops at the top)
-				String[][] elsewhere = home
-						? new String[][] {{"../k.pem", "/dom/k.pem"}, {"/k.pem", "/k.pem"}, {"~/../../../k.pem", "/k.pem"}, {"/dom/tony/../../k.pem", "/k.pem"}}
-						: new String[][] {{"../k.pem", "/k.pem"}, {"~/../../k.pem", "/k.pem"}};
-				for(String[] v : elsewhere) {
-					Properties p = new Properties();
-					p.setProperty("identityFile", v[0]);
-					assertEquals(java.util.Set.of("identityFile"), Connect.ownFiles(sc, p), v[0]);
-					assertEquals(v[1], ((us.bringardner.parley.files.FileSource) p.get("identityFile")).getAbsolutePath(), v[0]);
-				}
-				// the server's own path is just a name inside the area, never the server's file
+			// as the web shell is built: / is the area, confined; the private folder is a plain folder (the home) of the same disk
+			us.bringardner.parley.files.FileSource area = us.bringardner.parley.files.FileSource.of(dir.toFile());
+			us.bringardner.parley.files.FileSource root = new us.bringardner.parley.files.tree.ConfinedFileSourceFactory(area).root();
+			Console c = Console.hosted(HostedSettings.builder().root(root).env("HOME", "/dom/tony")
+					.privateFolder(area.getChild("dom").getChild("tony")).build());
+			ShellContext sc = new ShellContext(c);
+			String[][] names = {
+					{"~/k.pem", "home key"}, {"/dom/tony/k.pem", "home key"}, {"/k.pem", "top key"},
+					{"~/../../k.pem", "top key"}, {"/dom/../k.pem", "top key"}};
+			for(String[] v : names) {
 				Properties p = new Properties();
-				p.setProperty("identityFile", real);
-				assertEquals(java.util.Set.of("identityFile"), Connect.ownFiles(sc, p), real);
-				assertFalse(((us.bringardner.parley.files.FileSource) p.get("identityFile")).exists(), real);
+				p.setProperty("identityFile", v[0]);
+				assertEquals(java.util.Set.of("identityFile"), Connect.ownFiles(sc, p), v[0]);
+				us.bringardner.parley.files.FileSource f = (us.bringardner.parley.files.FileSource) p.get("identityFile");
+				try (java.io.InputStream in = f.getInputStream()) {
+					assertEquals(v[1], new String(in.readAllBytes()), v[0]);
+				}
 			}
+			// the server's own path is just a name in the shell: the file isn't there
+			Properties p = new Properties();
+			p.setProperty("identityFile", dir.toRealPath().resolve("k.pem").toString());
+			assertEquals(java.util.Set.of("identityFile"), Connect.ownFiles(sc, p));
+			assertFalse(((us.bringardner.parley.files.FileSource) p.get("identityFile")).exists());
 		} finally {
 			java.nio.file.Files.deleteIfExists(dir.resolve("dom/tony/k.pem"));
 			java.nio.file.Files.deleteIfExists(dir.resolve("dom/tony"));
