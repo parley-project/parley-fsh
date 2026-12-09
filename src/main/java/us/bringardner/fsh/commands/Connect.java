@@ -187,6 +187,10 @@ public class Connect extends ShellCommand{
 			ctx.stderr.println(name+": "+fid+" has no connection settings, so it can't be connected");
 			return 1;
 		}
+		if( ctx.console.isHosted()) {
+			// (a connection saved here kept the path of this shell's own known_hosts: it is set again below)
+			saved.remove("knownHosts");
+		}
 		props.putAll(saved);
 		for(String arg : args) {
 			processArg(ctx, arg, props);
