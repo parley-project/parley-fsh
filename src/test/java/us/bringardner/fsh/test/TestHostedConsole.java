@@ -193,12 +193,21 @@ public class TestHostedConsole {
 						assertEquals(home ? "home key" : "key", new String(in.readAllBytes()), value);
 					}
 				}
-				// (a server path is only a name inside the area: below the top it is not the home's file)
-				for(String value : home ? new String[] {"../k.pem", "~/../../k.pem", real, "/k.pem"} : new String[] {"../k.pem", "~/../../k.pem"}) {
+				// a path in the shell's own file system is that file, wherever in it (.. stops at the top)
+				String[][] elsewhere = home
+						? new String[][] {{"../k.pem", "/dom/k.pem"}, {"/k.pem", "/k.pem"}, {"~/../../../k.pem", "/k.pem"}, {"/dom/tony/../../k.pem", "/k.pem"}}
+						: new String[][] {{"../k.pem", "/k.pem"}, {"~/../../k.pem", "/k.pem"}};
+				for(String[] v : elsewhere) {
 					Properties p = new Properties();
-					p.setProperty("identityFile", value);
-					assertTrue(Connect.ownFiles(sc, p).isEmpty(), value);
+					p.setProperty("identityFile", v[0]);
+					assertEquals(java.util.Set.of("identityFile"), Connect.ownFiles(sc, p), v[0]);
+					assertEquals(v[1], ((us.bringardner.parley.files.FileSource) p.get("identityFile")).getAbsolutePath(), v[0]);
 				}
+				// the server's own path is just a name inside the area, never the server's file
+				Properties p = new Properties();
+				p.setProperty("identityFile", real);
+				assertEquals(java.util.Set.of("identityFile"), Connect.ownFiles(sc, p), real);
+				assertFalse(((us.bringardner.parley.files.FileSource) p.get("identityFile")).exists(), real);
 			}
 		} finally {
 			java.nio.file.Files.deleteIfExists(dir.resolve("dom/tony/k.pem"));
