@@ -172,11 +172,10 @@ public class TestHostedConsole {
 			java.nio.file.Files.createDirectories(dir.resolve("dom/tony"));
 			java.nio.file.Files.writeString(dir.resolve("k.pem"), "top key");
 			java.nio.file.Files.writeString(dir.resolve("dom/tony/k.pem"), "home key");
-			// as the web shell is built: / is the area, confined; the private folder is a plain folder (the home) of the same disk
+			// as the web shell is built: / is the area, confined, and the home is a folder in it
 			us.bringardner.parley.files.FileSource area = us.bringardner.parley.files.FileSource.of(dir.toFile());
 			us.bringardner.parley.files.FileSource root = new us.bringardner.parley.files.tree.ConfinedFileSourceFactory(area).root();
-			Console c = Console.hosted(HostedSettings.builder().root(root).env("HOME", "/dom/tony")
-					.privateFolder(area.getChild("dom").getChild("tony")).build());
+			Console c = Console.hosted(HostedSettings.builder().root(root).env("HOME", "/dom/tony").build());
 			ShellContext sc = new ShellContext(c);
 			String[][] names = {
 					{"~/k.pem", "home key"}, {"/dom/tony/k.pem", "home key"}, {"/k.pem", "top key"},

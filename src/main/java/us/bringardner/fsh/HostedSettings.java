@@ -51,18 +51,6 @@ public final class HostedSettings {
 		this.disabledCommands = Collections.unmodifiableSet(new LinkedHashSet<>(b.disabledCommands));
 		this.blockedFactories = Collections.unmodifiableSet(new LinkedHashSet<>(b.blockedFactories));
 		this.mounts = Collections.unmodifiableMap(new LinkedHashMap<>(b.mounts));
-		this.privateFolder = b.privateFolder;
-	}
-
-	private final FileSource privateFolder;
-
-	/**
-	 * The shell's own private folder: its known_hosts (.ssh/known_hosts, which SFTP connections check and
-	 * <code>trust-host</code> adds to, so one user's trust is not another's), its key files, and what it needs
-	 * to keep that is the person's alone. Null: none.
-	 */
-	public FileSource privateFolder() {
-		return privateFolder;
 	}
 
 	/** folders connected under / when the shell starts (name: a folder at /name), e.g. a server folder the user may reach */
@@ -113,7 +101,6 @@ public final class HostedSettings {
 		private final Set<String> disabledCommands = new LinkedHashSet<>(DEFAULT_DISABLED);
 		private final Set<String> blockedFactories = new LinkedHashSet<>(DEFAULT_BLOCKED_FACTORIES);
 		private final Map<String, FileSource> mounts = new LinkedHashMap<>();
-		private FileSource privateFolder;
 
 		private Builder() {
 		}
@@ -130,12 +117,6 @@ public final class HostedSettings {
 				throw new IllegalArgumentException("A mount is named by one name: "+name);
 			}
 			mounts.put(name, dir);
-			return this;
-		}
-
-		/** the shell's own private folder (see {@link HostedSettings#privateFolder()}) */
-		public Builder privateFolder(FileSource folder) {
-			this.privateFolder = folder;
 			return this;
 		}
 

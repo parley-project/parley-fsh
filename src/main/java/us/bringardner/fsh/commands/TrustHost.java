@@ -59,10 +59,9 @@ public class TrustHost extends ShellCommand {
 		}
 	}
 
-	/** where the keys are kept: the shell's own file when it is hosted, else ~/.ssh/known_hosts */
+	/** where the keys are kept: the shell's own ~/.ssh/known_hosts when it is hosted, else the user's on the system */
 	static FileSource knownHosts(ShellContext ctx) throws IOException {
-		FileSource folder = ctx.console.isHosted() ? ctx.console.hostedSettings().privateFolder() : null;
-		return (folder != null ? folder.getChild(".ssh") : SshFiles.userSshDir()).getChild("known_hosts");
+		return ctx.console.isHosted() ? Connect.homeFile(ctx, ".ssh/known_hosts") : SshFiles.userSshDir().getChild("known_hosts");
 	}
 
 	private int trust(ShellContext ctx, String host, int port) throws IOException {

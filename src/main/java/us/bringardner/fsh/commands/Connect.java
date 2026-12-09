@@ -212,11 +212,10 @@ public class Connect extends ShellCommand{
 				return 1;
 			}
 			// (a server's host keys are checked against this shell's own known_hosts: see trust-host)
-			FileSource folder = ctx.console.hostedSettings().privateFolder();
-			if( folder != null && props.containsKey("knownHosts") ) {
+			if( props.containsKey("knownHosts") ) {
 				try {
-					// (the setting is the FileSource itself: its file system need not be the server's disk)
-					props.put("knownHosts", folder.getChild(".ssh").getChild("known_hosts"));
+					// (the setting is the FileSource itself: the shell's own file, in whatever file system that is)
+					props.put("knownHosts", homeFile(ctx, ".ssh/known_hosts"));
 				} catch (IOException e) {
 					ctx.stderr.println(name+": "+e.getMessage());
 					return 1;
@@ -315,11 +314,21 @@ public class Connect extends ShellCommand{
 	static FileSource ownFile(ShellContext ctx, String name) throws IOException {
 		String path = name;
 		if( name.equals("~") || name.startsWith("~/")) {
-			Object home = ctx.getVariable("HOME");
-			String h = home == null || home.toString().isEmpty() ? "/" : home.toString();
-			path = (h.endsWith("/") ? h.substring(0, h.length()-1) : h)+name.substring(1);
+			path = home(ctx)+name.substring(1);
 		}
 		return ctx.getFileSource(path);
+	}
+
+	/** The file called rel in this shell's HOME (the shell's own file system, whatever that is). */
+	static FileSource homeFile(ShellContext ctx, String rel) throws IOException {
+		return ctx.getFileSource(home(ctx)+"/"+rel);
+	}
+
+	/** This shell's HOME, without a final / ("" for the top). */
+	private static String home(ShellContext ctx) {
+		Object home = ctx.getVariable("HOME");
+		String h = home == null || home.toString().isEmpty() ? "/" : home.toString();
+		return h.endsWith("/") ? h.substring(0, h.length()-1) : h;
 	}
 
 	private static String hostedProblem(Properties props, java.util.Set<String> own) {
