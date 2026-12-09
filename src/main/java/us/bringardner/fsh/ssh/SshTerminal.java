@@ -10,6 +10,9 @@ import java.nio.charset.StandardCharsets;
 
 import us.bringardner.fsh.Console;
 import us.bringardner.fsh.KeyboardReader;
+import us.bringardner.fsh.Completion;
+import us.bringardner.fsh.exec.PipeInput;
+import us.bringardner.parley.term.line.LineEditor;
 
 /**
  * fsh's keyboard over an SSH session channel.
@@ -69,9 +72,51 @@ public class SshTerminal implements KeyboardReader {
 
 	@Override
 	public String readLine(Console console) throws IOException {
+		if( pty && editText == null && in instanceof PipeInput ) {
+			return readWithEditor(console);
+		}
 		out.print(prompt);
 		out.flush();
 		return pty ? readEdited() : readPlain();
+	}
+
+	/**
+	 * A line edited as readline does (arrows, Home and End, Ctrl-A and Ctrl-E, Ctrl-R history search,
+	 * the history keys, completion, set -o vi), as at a terminal. (The editor needs to know whether more
+	 * of a key sequence is waiting: that is what the shell's PipeInput can say.)
+	 */
+	private String readWithEditor(Console console) throws IOException {
+		LineEditor.Keys keys = new LineEditor.Keys() {
+			@Override
+			public int next() throws IOException {
+				int b = in.read();
+				return b < 0 ? LineEditor.KEY_EOF : b;
+			}
+
+			@Override
+			public int nextWithin(long millis) throws IOException {
+				long until = System.currentTimeMillis() + millis;
+				while( in.available() <= 0 && System.currentTimeMillis() < until ) {
+					try {
+						Thread.sleep(2);
+					} catch (InterruptedException e) {
+						Thread.currentThread().interrupt();
+						break;
+					}
+				}
+				return in.available() > 0 ? next() : LineEditor.KEY_NONE;
+			}
+		};
+		java.util.List<String> history = new java.util.ArrayList<>();
+		for(Console.HistoryEntry e : console.history) {
+			history.add(e.command);
+		}
+		LineEditor editor = new LineEditor(keys, out, history);
+		editor.setColumns(screen.size()[0]);
+		editor.setCompleter(new Completion(console));
+		editor.setViMode(console.isOptionEnabled(Console.Option.Vi));
+		LineEditor.setCommandRunner(console::runBindCommand);
+		return editor.readLine(prompt);
 	}
 
 	private String readPlain() throws IOException {
