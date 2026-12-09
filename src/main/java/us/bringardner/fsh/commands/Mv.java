@@ -156,10 +156,7 @@ public class Mv extends ShellCommand{
 		}
 
 
-		// (a file of the shell's tree takes its destination's own file itself: unwrapping here too would take
-		// off the layer of a confined folder, which then refuses a destination that isn't in it)
-		boolean renamed = source.renameTo(source instanceof us.bringardner.parley.files.DelegatingFileSource ? dest
-				: us.bringardner.parley.files.DelegatingFileSource.unwrap(dest));
+		boolean renamed = source.renameTo(dest);
 		if( !renamed ) {
 			// (copy lists each file it copies with -v, the source itself last)
 			copy(sc,source,dest,options);
