@@ -1817,6 +1817,35 @@ delimiter
 		}
 	}
 
+	/**
+	 * A hosted shell's startup: ~/.fshrc from the shell's own file system (its / is the person's folder, not the
+	 * server's disk, so the usual startup files, read from the disk, don't apply). Nothing is typed meanwhile.
+	 *
+	 * @return true if there was a file to run
+	 */
+	public boolean runHostedStartup() {
+		if( hosted == null ) {
+			return false;
+		}
+		try {
+			FileSource file = homeDir.getChild(".fshrc");
+			if( !file.exists() || !file.isFile() ) {
+				return false;
+			}
+			InputStream in = stdIn;
+			stdIn = new java.io.ByteArrayInputStream(new byte[0]);
+			try {
+				executeQuietly("source "+singleQuoted(file.getAbsolutePath()));
+			} finally {
+				stdIn = in;
+			}
+			return true;
+		} catch (Exception e) {
+			getStdErr().println("fsh: .fshrc: "+e.getMessage());
+			return false;
+		}
+	}
+
 	/** a file in HOME */
 	private String home(String name) {
 		Object home = new ShellContext(this).getVariable("HOME");
