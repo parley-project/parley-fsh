@@ -213,7 +213,9 @@ public class Read extends ShellCommand{
 		}
 		try {
 			// as bash: the prompt only when reading from a terminal
-			boolean terminal = Console.isKeyboard(ctx.stdin) || ctx.stdin instanceof NativeKeyboard || askingTerminal(ctx) != null;
+			// (typed input, as the console of an IDE has, is a person typing, so it is a terminal too)
+			boolean terminal = Console.isKeyboard(ctx.stdin) || ctx.stdin instanceof NativeKeyboard
+					|| ctx.stdin instanceof us.bringardner.fsh.InteractiveInput || askingTerminal(ctx) != null;
 			line = readLine(ctx,terminal ? prompt : "",lineDelim,timeout,editLineText,n, N, options);	
 		} catch (EOFException e2) {
 			// nothing left: as in bash the names are set to empty (so read x || [ -n "$x" ] ends)
